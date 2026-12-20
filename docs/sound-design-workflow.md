@@ -251,8 +251,10 @@ or mute the source. Set octaves and blend explicitly in FL.
 
 One offline replay regenerated all four destination notes on a 3x Osc lane,
 reproducing the previously saved native qualification project byte for byte.
-This proves the edit against that saved reference. A fresh native reopen and
-audition of newly authored patterns is a separate qualification gate.
+The generated copy also reopened and rendered all 16 bars in FL Studio
+26.1.7. The two new 3x Osc inserts peaked at 11,367 and 11,268 PCM16;
+both placeholders were exactly silent. Other generator combinations and
+host versions remain untested.
 
 ### Select the sidechain in a pre-routed scratch template
 
