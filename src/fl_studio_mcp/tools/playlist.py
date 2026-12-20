@@ -50,14 +50,21 @@ def _events(raw: bytes):
         pos += size
 
 
-def _parse(raw: bytes):
+def _parse(raw: bytes, *, inspect_initial_meter: bool = False):
     _, form, header_channels, ppq = struct.unpack_from("<IHHH", raw, 4)
     if form != 0 or not 24 <= ppq <= 960:
         raise ValueError("Unsupported FLP format or PPQ")
     versions, arrangement_starts, playlist = [], [], []
     header, channels, channel = {}, {}, None
+    pending_meter_fields = ()
+    initial_meter_seen = False
     for key, pos, size in _events(raw):
         data = raw[pos : pos + size]
+        if pending_meter_fields:
+            expected, *remaining = pending_meter_fields
+            if key != expected or data != b"\x04":
+                raise ValueError("Unsupported or incomplete initial 4/4 marker")
+            pending_meter_fields = tuple(remaining)
         if key == 199:
             versions.append(data)
         if key in (64, 65, 99, 233, 236):
@@ -71,7 +78,12 @@ def _parse(raw: bytes):
         if key == 233:
             playlist.append((pos, size))
         if key == 148 and int.from_bytes(data, "little") >> 24 == 8:
-            raise ValueError("Mid-song time signatures aren't supported")
+            if (not inspect_initial_meter or initial_meter_seen or data != b"\0\0\0\x08"
+                    or header.get(17) != 4 or header.get(18) != 4
+                    or not header.get("closed") or arrangement_starts):
+                raise ValueError("Unsupported time-signature marker")
+            initial_meter_seen = True
+            pending_meter_fields = (33, 34)
         if key in (65, 99, 233, 236):
             channel = None
         if key == 64:
@@ -83,6 +95,8 @@ def _parse(raw: bytes):
             if key in channels[channel]:
                 raise ValueError("Ambiguous audio channel metadata")
             channels[channel][key] = data
+    if pending_meter_fields:
+        raise ValueError("Incomplete initial 4/4 marker")
     if versions != [_VERSION]:
         raise ValueError("Only the verified FL Studio 26.1.7.5421 project layout is accepted")
     if header.get(17) != 4 or header.get(18) != 4:
@@ -116,12 +130,26 @@ def _read_project(path: str) -> tuple[Path, bytes]:
     return source, raw
 
 
+def _unplaced_pattern_ids(raw: bytes, rows: list) -> list[int]:
+    populated = set()
+    pattern = None
+    for key, pos, size in _events(raw):
+        if key in (64, 99, 233, 236):
+            pattern = None
+        if key == 65:
+            pattern = int.from_bytes(raw[pos:pos + size], "little")
+        if key == 224 and size and pattern:
+            populated.add(pattern)
+    placed = {item - _CHANNEL_LIMIT for _, _, item, _, _, _ in rows if item > _CHANNEL_LIMIT}
+    return sorted(populated - placed)
+
+
 def inspect_saved_playlist(project: str, offset: int = 0, limit: int = 64) -> dict:
-    """Read a page of clip positions from a saved, supported FLP; does not open FL."""
+    """Read clip positions and flag unplaced populated patterns in a supported saved FLP."""
     if type(offset) is not int or not 0 <= offset <= 10000 or not 1 <= limit <= 128:
         raise ValueError("Use an offset of 0–10000 and limit of 1–128")
     _, raw = _read_project(project)
-    ppq, channels, rows = _parse(raw)
+    ppq, channels, rows = _parse(raw, inspect_initial_meter=True)
     page = []
     for index, (_, start, item, length, track, group) in enumerate(
         rows[offset : offset + limit], offset + 1
@@ -150,12 +178,16 @@ def inspect_saved_playlist(project: str, offset: int = 0, limit: int = 64) -> di
                 else None,
             }
         )
+    unplaced = _unplaced_pattern_ids(raw, rows)
     return {
         "source_sha256": hashlib.sha256(raw).hexdigest(),
         "ppq": ppq,
+        "unplaced_note_pattern_count": len(unplaced),
+        "unplaced_note_pattern_ids": unplaced[:16],
         "clip_count": len(rows),
         "clips": page,
-        "scope": "Saved FLP, not live session.",
+        "scope": "Saved Playlist only, not the pattern editor or live session. "
+        "A MIDI import can create a populated pattern without placing any clip.",
         "next_offset": offset + limit if offset + limit < len(rows) else None,
     }
 

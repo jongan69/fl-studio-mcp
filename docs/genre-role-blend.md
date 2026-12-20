@@ -128,3 +128,12 @@ track per role. Compact stdio produced the 64-bar draft. On macOS FL Studio
 per track** loaded the five named parts at 128 BPM in one editable pattern.
 This does not create individual native Playlist patterns, guarantee that the
 host preserves MIDI markers, or assign production-ready patches.
+
+### Verify the import is actually arranged
+
+`fl_inspect_saved_playlist` separates placed Playlist clips from populated
+patterns that are not on the timeline. On the saved 64-bar Afterimage import,
+it found pattern 1 populated but no placed clips. That is an editable MIDI
+import, not a production-ready 64-bar Playlist. The read-only check accepts
+the observed redundant tick-zero 4/4 marker. Existing write tools retain
+their stricter project checks.

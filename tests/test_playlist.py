@@ -87,3 +87,32 @@ def test_saved_playlist_exposes_stable_one_based_indices(tmp_path):
     assert second["clips"][0]["clip_index"] == 2
     assert second["clips"][0]["start_bar"] == 3
     assert second["next_offset"] is None
+
+
+def with_initial_meter(path, *, tick=0, numerator=4, denominator=4, duplicate=False):
+    data = path.read_bytes()
+    start = data.index(ev(64, 0), 30)
+    # Pattern metadata already closed the project header, prior to the Playlist.
+    mark = ev(148, 0x08000000 | tick) + ev(33, numerator) + ev(34, denominator)
+    updated = (data[:start] + ev(65, 1) + mark * (2 if duplicate else 1)
+               + ev(224, b"\0" * 24) + data[start:])
+    path.write_bytes(updated[:18] + struct.pack("<I", len(updated) - 22) + updated[22:])
+    return path
+
+
+def test_midi_import_initial_44_is_readable_but_does_not_enable_writes(tmp_path):
+    path = with_initial_meter(fixture(tmp_path))
+    result = inspect_saved_playlist(str(path))
+    assert result["clip_count"] == 2
+    assert result["unplaced_note_pattern_count"] == 1
+    assert result["unplaced_note_pattern_ids"] == [1]
+    with pytest.raises(ValueError, match="time-signature"):
+        move_audio_clip(str(path), 1, 2)
+
+
+@pytest.mark.parametrize("options", [
+    {"tick": 384}, {"numerator": 3}, {"denominator": 8}, {"duplicate": True},
+])
+def test_inspection_refuses_changed_or_ambiguous_meter(tmp_path, options):
+    with pytest.raises(ValueError, match="marker"):
+        inspect_saved_playlist(str(with_initial_meter(fixture(tmp_path), **options)))
