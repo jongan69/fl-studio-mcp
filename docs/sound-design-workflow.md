@@ -209,3 +209,23 @@ In the independent FFmpeg reference check, both matching fits measured
 nulled exactly. Passing this offline reference verifies the checker.
 Recording and qualifying the same proof from two saved/reopened Fruity
 Convolver settings remains separate.
+
+### A qualified saved Convolver impulse relink
+
+`fl_relink_saved_convolver_impulse` has an intentionally narrow macOS 26.1.7
+qualification. It recognizes one exact preloaded Fruity Convolver scratch
+state and changes only the serialized impulse reference in a fresh sibling
+FLP. It refuses an unknown or ambiguous state and previews the exact WAV
+digest. It is not arbitrary plugin loading or live reassignment.
+
+Two different authored impulses loaded from the generated native FLPs.
+Split renders both matched their intended IR at 85.63 dB fit SNR, versus
+1.411 dB against the swapped IR, and the dry inputs matched sample for sample.
+The first case was then saved natively, reopened, and produced exactly the
+same wet audio. A different absolute drive path of 126 bytes for the second
+IR also produced exactly the same wet audio as its shorter-path case.
+Only verified all-zero export padding after the probe was removed for the
+aligned A/B. The MCP output for the longer path matched the native-tested
+candidate byte for byte. New presets and plugin states, different FL
+versions, portable IR links, and an end-to-end musical host chain remain
+separate qualifications.

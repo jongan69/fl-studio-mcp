@@ -34,7 +34,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
 | Verify a native same-note bass resynthesis | [Saved note-transfer check](docs/sound-design-workflow.md#verify-a-native-same-note-replacement) and split render proof for a centered sub and editable detuned saw pair. Instrument loading was manual. |
 | Verify external-audio ring modulation | [Split-render sideband and silence checks](docs/sound-design-workflow.md#native-external-audio-ring-modulation) on a manually configured native scratch project. Does not assign plugin inputs. |
-| Check a custom IR swap in audio | [Controlled A/B waveform and dry-null verification](docs/sound-design-workflow.md#fingerprint-a-custom-impulse-from-split-renders). Validated offline; does not load a native impulse. |
+| Relink a custom Convolver impulse | [Narrow saved-copy IR relink](docs/sound-design-workflow.md#a-qualified-saved-convolver-impulse-relink) and A/B dry-null verification. Native saved/reopened audio passed on the qualified macOS scratch state. Not an arbitrary plugin loader. |
 | Edit an existing Playlist automation endpoint | [Writes one endpoint into a new saved FLP](docs/sound-design-workflow.md#native-playlist-automation) without changing its linked control. Verified with a native mixer-volume render. |
 | Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
 | Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
@@ -48,8 +48,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
   includes authored fixtures and one trance vocal reference, not broad validation.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
-- Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
-  loading, and creating new persistent Playlist automation clips or assigning their links.
+- Loading and programming arbitrary plugins, external-audio ring-mod assignment, IR changes outside the verified Convolver state,
+  and creating new persistent Playlist automation clips or assigning their links.
 - Pattern-per-section generation and automatic native patch assignment for whole songs.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
