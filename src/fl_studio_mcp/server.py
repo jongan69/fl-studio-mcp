@@ -18,6 +18,8 @@ Limitations:
 
 from __future__ import annotations
 
+import os
+
 from fastmcp import FastMCP
 
 from fl_studio_mcp.tools import (
@@ -243,7 +245,15 @@ register_arrangement_tools(mcp)
 
 def main():
     """Run the FL Studio MCP server."""
-    mcp.run()
+    mode = os.environ.get("FL_MCP_TOOL_MODE", "full").strip().lower()
+    if mode == "full":
+        mcp.run()
+    elif mode == "compact":
+        from fl_studio_mcp.compact import create_compact_server
+
+        create_compact_server(mcp).run()
+    else:
+        raise ValueError("FL_MCP_TOOL_MODE must be 'full' or 'compact'")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 **Start here:** [Install and test the live bridge](PRODUCTION.md) ·
 [Remix and Playlist workflows](PRODUCTION.md#remix-workbench) ·
 [Sound-design audition](docs/sound-design-workflow.md) ·
-[Capability audit and gaps](docs/remix-capability-audit.md)
+[Capability audit and gaps](docs/remix-capability-audit.md) ·
+[Compact MCP setup](docs/compact-tools.md)
 
 ## What works
 
