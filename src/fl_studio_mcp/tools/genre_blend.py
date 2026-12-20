@@ -426,5 +426,8 @@ def plan_genre_blend(
 
 
 def register_genre_tools(mcp):
+    from fl_studio_mcp.tools.genre_midi import export_genre_midi
+
+    mcp.tool(name="fl_export_genre_midi")(export_genre_midi)
     mcp.tool(name="fl_list_genre_profiles")(list_genre_profiles)
     mcp.tool(name="fl_plan_genre_blend")(plan_genre_blend)
