@@ -238,3 +238,18 @@ The clean-room test opened the package from a different volume and folder
 than its source. The dry and wet splits, silent control, and Master all matched
 the original 88,430 stereo frames sample for sample. This verifies that
 scratch package without claiming that arbitrary VST assets travel with FLPs.
+
+### Layer a reviewed phrase on an existing generator
+
+`fl_layer_saved_pattern_notes` previews and copies the complete note
+performance from a source generator lane into an empty existing generator
+lane in the same pattern. The preview token binds the project bytes, pattern
+and both channel IDs. Apply only to a new sibling FLP. The operation leaves
+plugin settings, all other patterns, placement, and all bytes outside the
+selected note event and its container size unchanged. It does not transpose
+or mute the source. Set octaves and blend explicitly in FL.
+
+One offline replay regenerated all four destination notes on a 3x Osc lane,
+reproducing the previously saved native qualification project byte for byte.
+This proves the edit against that saved reference. A fresh native reopen and
+audition of newly authored patterns is a separate qualification gate.
