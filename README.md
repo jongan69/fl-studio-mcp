@@ -49,7 +49,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
 - Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
   loading, and creating new persistent Playlist automation clips or assigning their links.
-- Pattern-per-section generation and automatic native patch assignment for whole songs.
+- Native pattern-per-section creation, native reopen of donor-backed pattern placement,
+  and automatic patch assignment for whole songs.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
 
