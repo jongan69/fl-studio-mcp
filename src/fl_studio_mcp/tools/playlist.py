@@ -251,7 +251,7 @@ def _pcm_wav(path: Path) -> dict:
             or struct.unpack_from("<I", header, 4)[0] != st.st_size - 8
         ):
             raise ValueError("Expected a complete RIFF PCM WAV")
-        fmt, size = None, None
+        fmt, size, channel_mask = None, None, None
         for _ in range(1024):
             if f.tell() == st.st_size:
                 break
@@ -266,6 +266,19 @@ def _pcm_wav(path: Path) -> dict:
                 if fmt is not None or n < 16:
                     raise ValueError("Missing or ambiguous WAV format")
                 fmt = struct.unpack("<HHIIHH", f.read(16))
+                if fmt[0] == 0xFFFE:
+                    if n < 40:
+                        raise ValueError("Truncated WAVE_FORMAT_EXTENSIBLE")
+                    extension, valid_bits, channel_mask = struct.unpack("<HHI", f.read(8))
+                    subtype = f.read(16)
+                    if (
+                        extension != 22
+                        or not 1 <= valid_bits <= fmt[5]
+                        or subtype != bytes.fromhex("0100000000001000800000aa00389b71")
+                        or (channel_mask and channel_mask.bit_count() != fmt[1])
+                    ):
+                        raise ValueError("Expected WAVE_FORMAT_EXTENSIBLE integer PCM")
+                    fmt = (1, *fmt[1:])
             elif tag == b"data":
                 if size is not None:
                     raise ValueError("Ambiguous WAV audio data")
@@ -303,6 +316,7 @@ def _pcm_wav(path: Path) -> dict:
     return {
         "sample_rate": rate,
         "channels": channels,
+        "channel_mask": channel_mask or {1: 4, 2: 3}.get(channels),
         "frames": size // block,
         "bits_per_sample": bits,
         "sha256": digest.hexdigest(),
@@ -376,9 +390,11 @@ def relink_audio_clip(
     if len(new_link) > 8192:
         raise ValueError("Replacement sample link is too long")
     before, after = _pcm_wav(original), _pcm_wav(replacement_wav)
-    shape = ("sample_rate", "channels", "frames")
+    shape = ("sample_rate", "channels", "channel_mask", "frames")
     if any(before[k] != after[k] for k in shape):
-        raise ValueError("Replacement must match sample rate, channels and exact frame count")
+        raise ValueError(
+            "Replacement must match sample rate, channels, layout and exact frame count"
+        )
     start, payload_start, end = _link_event(raw, item)
     if raw[payload_start:end] != channel[196]:
         raise RuntimeError("Sample event offset does not match the verified channel")

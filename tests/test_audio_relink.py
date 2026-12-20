@@ -137,3 +137,23 @@ def test_exfat_publication_preserves_existing_file(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError):
         playlist._publish_relink(dest, b"second")
     assert dest.read_bytes() == b"first"
+
+
+def test_24_bit_extensible_matches_classic_stereo_but_rejects_float(tmp_path):
+    source = project(tmp_path)
+    make_wav(tmp_path / "original.wav")
+    replacement = tmp_path / "replacement.wav"
+
+    def extensible(subtype):
+        signature = bytes.fromhex(f"{subtype:02x}00000000001000800000aa00389b71")
+        fmt = struct.pack("<HHIIHHHHI", 0xFFFE, 2, 48000, 288000, 6, 24, 22, 24, 3)
+        raw = b"fmt " + struct.pack("<I", 40) + fmt + signature
+        raw += b"data" + struct.pack("<I", 2880) + bytes(2880)
+        replacement.write_bytes(b"RIFF" + struct.pack("<I", len(raw) + 4) + b"WAVE" + raw)
+
+    extensible(1)
+    ready = playlist.relink_audio_clip(str(source), 1, str(replacement))
+    assert ready["replacement"]["channel_mask"] == 3
+    extensible(3)
+    with pytest.raises(ValueError, match="integer PCM"):
+        playlist.relink_audio_clip(str(source), 1, str(replacement))

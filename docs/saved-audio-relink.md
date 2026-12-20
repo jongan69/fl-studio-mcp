@@ -5,8 +5,9 @@ arrangement, use `fl_inspect_saved_playlist` to find the one-based clip index.
 `fl_relink_saved_audio_clip(project, clip_index, replacement)` previews a single
 ungrouped Audio Clip whose channel is not shared by any other Playlist clip.
 The original link must resolve to an ordinary local WAV. Both files must be
-standard integer PCM RIFF WAVs (8–32 bits), with matching sample rate, number
-of channels and exact sample-frame count; bit depth can differ. FL alias
+integer PCM RIFF WAVs (8–32 bits; standard or WAVE_FORMAT_EXTENSIBLE), with
+matching sample rate, channel layout and exact sample-frame count; bit depth
+can differ. FL alias
 paths, other formats, unreadable/missing files and shared channels are refused.
 
 Review the source path, clip, and both sample receipts. To apply, rerun with a
@@ -24,3 +25,9 @@ quality, source-phase alignment, audibly equivalent stretch behavior, or
 portable media packaging. Keep the replacement at its recorded path. This
 does not add new channels, import into a live session, or perform in-place
 relinking.
+
+
+Native Mac smoke: a synthetic 24-bit stereo extensible WAV replaced one existing
+channel's source in a disposable FLP. FL Studio opened it, saved a separate copy,
+and reopened that copy. The replacement sample link, bar 82 and all six clip
+placements survived the resave. Audio playback wasn't evaluated in that smoke.
