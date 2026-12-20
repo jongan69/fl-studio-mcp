@@ -219,3 +219,40 @@ def test_guarded_grid_preview_compare_and_rollback(controller):
     assert grid == {0: 0, 4: 0}
     assert controller.guarded_grid_edit(args)["status"] == "verified"
     assert grid == {0: 1, 4: 1}
+
+
+@pytest.mark.parametrize(("flag", "status", "unsaved"), [
+    (0, "clean_flag", False),
+    (1, "dirty", True),
+    (2, "dirty_autosave_clean", True),
+    (-1, "unknown", None),
+    (False, "unknown", None),
+])
+def test_project_status_reads_flag_without_saving(controller, flag, status, unsaved):
+    controller.general.getVersion.return_value = 45
+    controller.general.getProjectTitle.return_value = "Scratch"
+    controller.general.getChangedFlag.return_value = flag
+    result = controller.dispatch_command("project.getSaveStatus", {})
+    assert result["status"] == status
+    assert result["has_unsaved_changes"] is unsaved
+    assert result["project_title"] == "Scratch"
+    assert controller.general.method_calls == [
+        ("getChangedFlag", (), {}),
+        ("getVersion", (), {}),
+        ("getProjectTitle", (), {}),
+    ]
+
+
+def test_project_status_unknown_during_loading_and_no_stale_clean(controller):
+    old = controller.PROJECT_SESSION
+    controller.OnProjectLoad(0)
+    result = controller.dispatch_command("project.getSaveStatus", {})
+    assert result["status"] == "unknown"
+    assert result["project_session"] != old
+    assert result["has_unsaved_changes"] is None
+    controller.general.getChangedFlag.assert_not_called()
+    controller.OnProjectLoad(100)
+    controller.general.getVersion.return_value = 37
+    controller.general.getChangedFlag.return_value = 0
+    assert controller.dispatch_command("project.getSaveStatus", {})["project_title"] is None
+    controller.general.getProjectTitle.assert_not_called()

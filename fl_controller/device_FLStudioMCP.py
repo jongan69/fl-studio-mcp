@@ -63,6 +63,7 @@ RESPONSE_FILE = SCRIPT_DIR / "mcp_response.json"
 # MIDI trigger note
 TRIGGER_NOTE = 127
 PROJECT_SESSION = str(time.time_ns())
+PROJECT_LOAD_PHASE = None
 PLUGIN_PREVIEW = None
 SEND_PREVIEW = None
 EFFECT_MIX_PREVIEW = None
@@ -88,7 +89,9 @@ def _advance_project_session():
 
 def OnProjectLoad(status):
     """Invalidate mutation previews on any FL project load phase."""
+    global PROJECT_LOAD_PHASE
     _advance_project_session()
+    PROJECT_LOAD_PHASE = {0: "loading", 100: "loaded", 101: "failed"}.get(status)
 
 
 def OnDeInit():
@@ -160,6 +163,8 @@ def write_response(response: dict):
 def dispatch_command(action: str, params: dict) -> dict:
     """Route command to appropriate handler and return result."""
 
+    if action == "project.getSaveStatus":
+        return handle_project_save_status()
     if action == "mixer.guardedParallelSend":
         return guarded_parallel_send(params)
     if action == "mixer.effectSlots":
@@ -342,6 +347,26 @@ def dispatch_command(action: str, params: dict) -> dict:
 
     else:
         return {"error": f"Unknown action: {action}"}
+
+
+def handle_project_save_status() -> dict:
+    """Read the host's save indicator without saving or switching projects."""
+    if PROJECT_LOAD_PHASE in ("loading", "failed"):
+        return {"project_session": PROJECT_SESSION, "load_phase": PROJECT_LOAD_PHASE,
+                "change_flag": None, "has_unsaved_changes": None,
+                "status": "unknown"}
+    flag = general.getChangedFlag()
+    statuses = {0: "clean_flag", 1: "dirty", 2: "dirty_autosave_clean"}
+    known = type(flag) is int and flag in statuses
+    return {
+        "project_session": PROJECT_SESSION,
+        "load_phase": PROJECT_LOAD_PHASE,
+        "project_title": general.getProjectTitle() if general.getVersion() >= 38 else None,
+        "change_flag": flag if known else None,
+        "has_unsaved_changes": flag != 0 if known else None,
+        "status": statuses[flag] if known else "unknown",
+        "scope": "Live flag only: does not identify a saved file or authorize switching.",
+    }
 
 
 # =============================================================================

@@ -13,6 +13,18 @@ def register_transport_tools(mcp: FastMCP) -> None:
     from fl_studio_mcp.utils.connection import get_connection
 
     @mcp.tool()
+    def fl_get_live_project_save_status() -> dict:
+        """Read FL's current changed flag without saving or switching projects.
+
+        A clean flag is not proof of a saved file. The title is only metadata.
+        An older controller may not expose this action: treat that as unknown.
+        """
+        result = get_connection().send_command("project.getSaveStatus")
+        if not result.get("success"):
+            return {"status": "unknown", "has_unsaved_changes": None, "error": result.get("error")}
+        return result
+
+    @mcp.tool()
     def fl_play() -> str:
         """Start or pause FL Studio playback.
 
