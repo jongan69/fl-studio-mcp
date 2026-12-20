@@ -38,7 +38,10 @@ separate exact flag. A stem sum below 20 dB SNR fails; reconstructing the mix is
 not evidence that vocals and instruments are isolated well. Listen before use.
 
 No model download, external upload, Bridge, FL preset, or global app change is
-performed by this tool. Fixture tests verify the adapter contract, not real
-model inference or quality. The integration uses the published Origami backend
+performed by this tool. Unit fixtures verify the adapter contract. A real
+Apple Silicon Mac test through MCP processed a generated five-second stereo
+fixture into all four WAVs, preserving 220,500 frames per stem. The sum was
+65.1 dB above the residual; that proves reconstruction on this fixture, not
+clean source isolation on commercial music. No real song was uploaded. The integration uses the published Origami backend
 without vendoring its code or Deezer model assets. See the upstream
 [origin and notices](https://github.com/origami-research/fl-studio-agent/blob/v0.1.44/NOTICE.md).

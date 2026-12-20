@@ -19,9 +19,10 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
+| Separate local audio | [Optional four-stem adapter](docs/local-stem-separation.md), tested with a real CPU model on a synthetic input. Requires separately provisioned model files. |
 | Try sound-design variations | Renders equal-length dry, ring-mod and convolution-blend WAVs with stage and audition-gain receipts. This is offline, not an editable FL plugin chain. |
 
-**Not yet qualified:** automatic new Audio Clip import, integrated stem separation,
+**Not yet qualified:** automatic new Audio Clip import, stem-isolation quality across real songs,
 arbitrary plugin or preset loading, persistent automated automation lanes,
 and one-click native export on a real scratch project. Existing parameter
 controls are not a claim that every VST behaves identically.
