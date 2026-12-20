@@ -51,6 +51,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 - Loading and programming arbitrary plugins, external-audio ring-mod assignment, IR changes outside the verified Convolver state,
   and creating new persistent Playlist automation clips or assigning their links.
 - Pattern-per-section generation and automatic native patch assignment for whole songs.
+- [Portable Audio Clip copy](docs/saved-audio-relink.md#portable-audio-clip-copy-offline-qualification) passed offline relocation; native reopen and plugin/IR portability remain unqualified.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
 
