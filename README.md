@@ -543,6 +543,9 @@ MIT
 
 ## Remix workbench
 
-See [the production guide](PRODUCTION.md#remix-workbench) for the safe
+An FL Studio assistant can now inspect and move an **existing Audio Clip** to an
+exact bar in a new FLP copy. This narrow adapter was opened, saved, and reopened
+in FL Studio 26.1.7 on macOS. It does not add new audio channels or overwrite
+the source project. See [the production guide](PRODUCTION.md#remix-workbench) for the safe
 stem-to-Playlist workflow and [the feature audit](docs/remix-capability-audit.md)
 for what is verified versus still missing.

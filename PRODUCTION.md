@@ -64,6 +64,15 @@ Do not concurrently enqueue notes while the FL piano script is processing.
   restore, copy the checkpoint back out under another new filename. The file
   copy does not collect samples, plugin binaries, or unsaved UI edits. Put
   checkpoints beside the source when relative sample paths matter.
+- **Move an existing Audio Clip in a saved copy.** Use `fl_inspect_saved_playlist`
+  to find the one-based clip index. Preview `fl_move_saved_audio_clip` with a
+  one-based destination bar; apply using the exact preview hash and an unused
+  sibling `.flp` path. Scope: FL 26.1.7.5421, one fixed-4/4 arrangement,
+  ungrouped audio, same track, no overlaps. The tool only changes the four-byte
+  start position. In a real Mac smoke test, the clip moved from bar 1 to bar 82,
+  retained track, length and all five other clips, and remained at bar 82 after
+  opening, saving to a fresh FLP, and reopening that file in FL. Each new output
+  still requires its own native readback. This does not import new audio.
 - **Prepare a Playlist kit** with `fl_prepare_stem_kit`: supply isolated WAV
   stems, measured source/target BPM, a shared source downbeat in seconds,
   and the destination bar. It returns individually editable 24-bit WAVs of
@@ -112,7 +121,7 @@ Do not concurrently enqueue notes while the FL piano script is processing.
 
 These are real gaps, not completed features:
 
-- Native audio import, playlist clip placement and time-warp marker editing.
+- Native audio import, adding new Audio Clips, wider Playlist editing, and time-warp markers.
 - Plugin loading, preset-state capture and reliable plugin-specific automation.
 - Correlated piano transactions with target pattern/channel identity, rollback and
   native confirmation; existing script validation prevents malformed-queue clears
