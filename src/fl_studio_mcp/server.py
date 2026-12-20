@@ -187,6 +187,39 @@ def fl_set_mixer_route(source: int, destination: int, enabled: bool = True) -> d
     )
 
 
+@mcp.tool()
+def fl_guarded_drum_grid(
+    pattern: int,
+    pattern_name: str,
+    channel: int,
+    channel_name: str,
+    positions: list[int],
+    values: list[bool],
+    expected_before: list[bool] | None = None,
+    project_session: str | None = None,
+    dry_run: bool = True,
+) -> dict:
+    """Preview or safely apply an exact first-bar drum step edit in the active project.
+
+    Preview first, then supply its before values and project_session. Checks live
+    target and stopped transport. Does not save a project or select a pattern.
+    """
+    return get_connection().send_command(
+        "channels.guardedGridEdit",
+        {
+            "pattern": pattern,
+            "pattern_name": pattern_name,
+            "channel": channel,
+            "channel_name": channel_name,
+            "positions": positions,
+            "values": values,
+            "expected_before": expected_before,
+            "project_session": project_session,
+            "dry_run": dry_run,
+        },
+    )
+
+
 register_audio_tools(mcp)
 register_remix_tools(mcp)
 mcp.tool(name="fl_export_saved_scratch_wav")(export_saved_scratch)

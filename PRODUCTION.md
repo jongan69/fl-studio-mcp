@@ -54,6 +54,11 @@ Do not concurrently enqueue notes while the FL piano script is processing.
 
 ## Remix workbench
 
+- **Preview guarded drum writes** with `fl_guarded_drum_grid`. Preview the exact
+  selected pattern and named channel, then apply using its current project-session
+  identifier and prior booleans. The controller refuses stale projects or mismatched
+  steps, rereads the result from FL, and attempts a verified rollback on an edit
+  error. Scope is only the first 16 steps; it never calls Save or moves clips.
 - **Checkpoint a saved song** with `fl_checkpoint_project`. Supply a new .flp
   path; an optional expected digest prevents restoring the wrong revision. To
   restore, copy the checkpoint back out under another new filename. The file

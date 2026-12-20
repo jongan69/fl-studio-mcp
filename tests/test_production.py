@@ -12,7 +12,16 @@ from fl_studio_mcp.utils.midi_connection import MIDIConnection
 
 @pytest.fixture
 def controller(monkeypatch):
-    for name in ("channels", "midi", "mixer", "plugins", "transport", "patterns", "playlist"):
+    for name in (
+        "channels",
+        "midi",
+        "mixer",
+        "plugins",
+        "transport",
+        "patterns",
+        "playlist",
+        "general",
+    ):
         monkeypatch.setitem(sys.modules, name, Mock())
     path = Path(__file__).parents[1] / "fl_controller/device_FLStudioMCP.py"
     spec = importlib.util.spec_from_file_location("controller", path)
@@ -178,3 +187,56 @@ def test_dedicated_port_required(monkeypatch, tmp_path):
     monkeypatch.setattr(mido, "open_output", opener)
     assert not MIDIConnection().connect()
     opener.assert_not_called()
+
+
+def test_guarded_grid_preview_compare_and_rollback(controller):
+    grid = {0: 0, 4: 0}
+    controller.channels.channelCount.return_value = 1
+    controller.channels.getChannelName.return_value = "Kick"
+    controller.patterns.patternNumber.return_value = 1
+    controller.patterns.getPatternName.return_value = "Scratch"
+    controller.transport.isPlaying.return_value = False
+    controller.transport.isRecording.return_value = False
+    controller.general.safeToEdit.return_value = 1
+    controller.general.getProjectTitle.return_value = "Disposable"
+    controller.channels.getGridBit.side_effect = lambda _, pos, __: grid[pos]
+    fail_once = [True]
+
+    def write(_, pos, value, __):
+        grid[pos] = value
+        if pos == 4 and value == 1 and fail_once:
+            fail_once.pop()
+            raise RuntimeError("Simulated FL error after write")
+
+    controller.channels.setGridBit.side_effect = write
+    args = {
+        "pattern": 1,
+        "pattern_name": "Scratch",
+        "channel": 0,
+        "channel_name": "Kick",
+        "positions": [0, 4],
+        "values": [True, True],
+    }
+    assert controller.guarded_grid_edit(args)["status"] == "preview"
+    controller.channels.setGridBit.assert_not_called()
+    with pytest.raises(ValueError, match="preview"):
+        controller.guarded_grid_edit({**args, "dry_run": False, "expected_before": [True, False]})
+    controller.channels.setGridBit.assert_not_called()
+    with pytest.raises(ValueError, match="Target changed"):
+        controller.guarded_grid_edit({**args, "channel_name": "Snare"})
+    controller.channels.setGridBit.assert_not_called()
+    stale = controller.PROJECT_SESSION
+    controller.OnProjectLoad(100)
+    with pytest.raises(ValueError, match="preview"):
+        controller.guarded_grid_edit(
+            {**args, "dry_run": False, "expected_before": [False, False], "project_session": stale}
+        )
+    controller.channels.setGridBit.assert_not_called()
+    args.update(
+        dry_run=False, expected_before=[False, False], project_session=controller.PROJECT_SESSION
+    )
+
+    assert controller.guarded_grid_edit(args)["status"] == "rollback_verified"
+    assert grid == {0: 0, 4: 0}
+    assert controller.guarded_grid_edit(args)["status"] == "verified"
+    assert grid == {0: 1, 4: 1}

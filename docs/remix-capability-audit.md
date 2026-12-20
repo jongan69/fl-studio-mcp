@@ -37,3 +37,26 @@ were not executed. Features are not a cross-machine reliability or audio-quality
 No upstream code, audio, model weights or bundled FL assets were incorporated by
 this workbench implementation. The repair applies the researched controller
 assignment convention to our existing script. The CLI wrapper follows [Image-Line’s command-line export documentation](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/fformats_save_export.htm).
+
+
+## Architecture decision
+
+Keep the auditable MIDI mailbox for documented controls. Do not add a generic
+"execute code" tool or treat a return value as a confirmed on-disk edit. The
+guarded grid operation demonstrates the mutation contract: preview, bind to a
+project session and verified current state, apply a bounded write, reread, and
+report verified rollback or uncertain outcome rather than automatically retrying.
+An app restart, controller reload, or project load invalidates the preview.
+
+Move saved-project operations behind copy-only checkpoints and verified reads.
+Keep native rendering and stem analysis separate from the interactive controller.
+A future native Playlist adapter should expose narrowly typed clip operations with
+actual target and offset receipts, not grow the legacy transport. A project
+reopen/readback on the pinned FL version is the acceptance criterion for those
+new persistence operations.
+
+Live smoke on macOS FL Studio 2026, scripting API 45: connected through configured
+MCP; read the blank project's five channels, round-tripped tempo 130→126→130,
+then previewed a four-step kick grid, rejected a stale session and restored the
+four steps to off with native readback. The original song library was not opened
+for writing. These checks do not qualify automatic clip placement or native render.
