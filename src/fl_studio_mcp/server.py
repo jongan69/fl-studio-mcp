@@ -48,6 +48,7 @@ from fl_studio_mcp.tools.portable_audio import (
 )
 from fl_studio_mcp.tools.remix import register_remix_tools
 from fl_studio_mcp.tools.ring_proof import verify_ring_mod_render
+from fl_studio_mcp.tools.ring_sidechain import select_saved_ring_sidechain
 from fl_studio_mcp.tools.sound_design import preview_sound_chain
 from fl_studio_mcp.tools.synth_voice import export_synth_voice
 from fl_studio_mcp.utils.connection import get_connection, reset_connection
@@ -250,6 +251,7 @@ mcp.tool(name="fl_layer_saved_pattern_notes")(layer_saved_pattern_notes)
 mcp.tool(name="fl_verify_saved_note_transfer")(verify_saved_note_transfer)
 mcp.tool(name="fl_verify_ring_mod_render")(verify_ring_mod_render)
 mcp.tool(name="fl_verify_custom_impulse_ab")(verify_custom_impulse_ab)
+mcp.tool(name="fl_select_saved_ring_sidechain")(select_saved_ring_sidechain)
 mcp.tool(name="fl_relink_saved_convolver_impulse")(relink_saved_convolver_impulse)
 mcp.tool(name="fl_create_saved_convolver_wet_ramp")(create_saved_convolver_wet_ramp)
 mcp.tool(name="fl_set_saved_automation_end")(set_saved_automation_end)

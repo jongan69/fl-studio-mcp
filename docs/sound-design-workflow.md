@@ -253,3 +253,19 @@ One offline replay regenerated all four destination notes on a 3x Osc lane,
 reproducing the previously saved native qualification project byte for byte.
 This proves the edit against that saved reference. A fresh native reopen and
 audition of newly authored patterns is a separate qualification gate.
+
+### Select the sidechain in a pre-routed scratch template
+
+`fl_select_saved_ring_sidechain` is deliberately narrower than live sidechain
+setup. It previews and changes only the Frequency Shifter's native input
+selector in a verified two-input scratch project. The input routes, plugin
+state, and source dimensions are checked before writing a new sibling file.
+It does not turn a normal send into a sidechain, change a Master route, load
+a plugin, or silently fall back to the internal oscillator.
+
+The one-byte change reopened in FL Studio and switched the 700 Hz carrier
+from the internal 200 Hz modulation (500 and 900 Hz at −19.79 dBFS RMS) to
+the external 1,100 Hz audio (400 and 1,800 Hz at −30.55 dBFS RMS). This is
+a saved-template qualification, not permission to treat arbitrary mixer
+layouts as equivalent. The native controls are documented by
+[Image-Line](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Frequency%20Shifter.htm).
