@@ -21,6 +21,7 @@ from __future__ import annotations
 from fastmcp import FastMCP
 
 from fl_studio_mcp.tools import (
+    register_arrangement_tools,
     register_channel_tools,
     register_mixer_tools,
     register_piano_roll_tools,
@@ -88,6 +89,7 @@ def get_project_info() -> dict:
             "is_recording": result.get("is_recording", False),
             "position": result.get("position", ""),
             "loop_mode": result.get("loop_mode", "pattern"),
+            "tempo": result.get("tempo"),
         }
     except Exception as e:
         return {"error": str(e)}
@@ -235,6 +237,7 @@ register_mixer_tools(mcp)
 register_channel_tools(mcp)
 register_plugin_tools(mcp)
 register_piano_roll_tools(mcp)
+register_arrangement_tools(mcp)
 
 
 def main():
