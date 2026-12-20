@@ -33,14 +33,22 @@ from fl_studio_mcp.tools import (
 from fl_studio_mcp.tools.audio import register_audio_tools
 from fl_studio_mcp.tools.audio_insert import insert_saved_audio_clip, insert_saved_audio_clips
 from fl_studio_mcp.tools.automation import set_saved_automation_end
+from fl_studio_mcp.tools.note_layer import layer_saved_pattern_notes
 from fl_studio_mcp.tools.note_transfer import verify_saved_note_transfer
 from fl_studio_mcp.tools.genre_blend import register_genre_tools
+from fl_studio_mcp.tools.convolver_automation import create_saved_convolver_wet_ramp
 from fl_studio_mcp.tools.convolver_link import relink_saved_convolver_impulse
 from fl_studio_mcp.tools.impulse_proof import verify_custom_impulse_ab
 from fl_studio_mcp.tools.native_export import export_saved_scratch
+from fl_studio_mcp.tools.pattern_placement import place_saved_note_patterns
 from fl_studio_mcp.tools.playlist import inspect_saved_playlist, move_audio_clip, relink_audio_clip
+from fl_studio_mcp.tools.portable_audio import (
+    inspect_portable_audio_copy,
+    prepare_portable_audio_copy,
+)
 from fl_studio_mcp.tools.remix import register_remix_tools
 from fl_studio_mcp.tools.ring_proof import verify_ring_mod_render
+from fl_studio_mcp.tools.ring_sidechain import select_saved_ring_sidechain
 from fl_studio_mcp.tools.sound_design import preview_sound_chain
 from fl_studio_mcp.tools.synth_voice import export_synth_voice
 from fl_studio_mcp.utils.connection import get_connection, reset_connection
@@ -239,16 +247,23 @@ register_genre_tools(mcp)
 register_remix_tools(mcp)
 mcp.tool(name="fl_insert_saved_audio_clip")(insert_saved_audio_clip)
 mcp.tool(name="fl_insert_saved_audio_clips")(insert_saved_audio_clips)
+mcp.tool(name="fl_layer_saved_pattern_notes")(layer_saved_pattern_notes)
 mcp.tool(name="fl_verify_saved_note_transfer")(verify_saved_note_transfer)
 mcp.tool(name="fl_verify_ring_mod_render")(verify_ring_mod_render)
 mcp.tool(name="fl_verify_custom_impulse_ab")(verify_custom_impulse_ab)
+mcp.tool(name="fl_select_saved_ring_sidechain")(select_saved_ring_sidechain)
 mcp.tool(name="fl_relink_saved_convolver_impulse")(relink_saved_convolver_impulse)
+mcp.tool(name="fl_create_saved_convolver_wet_ramp")(create_saved_convolver_wet_ramp)
 mcp.tool(name="fl_set_saved_automation_end")(set_saved_automation_end)
 mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_export_synth_voice")(export_synth_voice)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)
+mcp.tool(name="fl_place_saved_note_patterns")(place_saved_note_patterns)
+
 mcp.tool(name="fl_relink_saved_audio_clip")(relink_audio_clip)
 mcp.tool(name="fl_inspect_saved_playlist")(inspect_saved_playlist)
+mcp.tool(name="fl_inspect_portable_audio_copy")(inspect_portable_audio_copy)
+mcp.tool(name="fl_prepare_portable_audio_copy")(prepare_portable_audio_copy)
 mcp.tool(name="fl_export_saved_scratch_wav")(export_saved_scratch)
 
 # Register all tools

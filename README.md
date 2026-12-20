@@ -48,9 +48,9 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
   includes authored fixtures and one trance vocal reference, not broad validation.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
-- Loading and programming arbitrary plugins, external-audio ring-mod assignment, IR changes outside the verified Convolver state,
-  and creating new persistent Playlist automation clips or assigning their links.
-- Pattern-per-section generation and automatic native patch assignment for whole songs.
+- Arbitrary plugin loading, live creation of zero-level sidechains, IR changes outside the verified Convolver state, and generic persistent automation links. One saved-template ring-input selection and one donor-backed wet ramp are qualified.
+- Native pattern-per-section generation and automatic native patch assignment. A single existing 64-bar pattern survived native placement and reopen.
+- [Portable Audio Clip copy](docs/saved-audio-relink.md#portable-audio-clip-copy-offline-qualification) passed native reopen and exact PCM on the two-WAV scratch fixture. This is not arbitrary plugin or IR dependency discovery.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
 

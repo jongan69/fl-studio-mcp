@@ -201,3 +201,24 @@ incomplete. This portability case was tested against a physically attached
 exFAT volume on macOS. Atomic publication of a project checkpoint or modified
 FLP is unchanged and still requires a compatible filesystem; export media
 to the external drive and keep the transactional FLP copy on APFS or NTFS.
+
+### Native Convolver wet ramp: qualified one-bar case
+
+The saved wet-ramp command uses the verified 96-PPQ Insert 4 Slot 1
+Convolver, and a separate, real FL Studio donor with one two-point Insert 2
+Volume clip. It creates an editable native automation clip in a new sibling
+FLP after a matching preview; it is not a general automation writer.
+
+On FL Studio 26.1.7 for macOS, the unfiltered scratch return's two left
+impulses measured 7735 and -5672 PCM16 without the ramp, and 6011 and
+-334 with the ramp. A native return-only high shelf (Insert 4 high-band
+gain 0.18, frequency 0.43, normalized scripting values) changed the same
+taps to 1741 and -97 after Save As and reopening the relocated FLP. The
+stereo dry split was sample-exact and the muted control was zero through
+all 88,430 frames. This verifies return EQ independently of the wet
+envelope; it does not verify automation of the filter frequency.
+
+FL Studio's native Save As expanded the IR basename to an absolute path.
+Before moving a resaved bundle, create a fresh sibling-relative IR copy
+and recheck dependencies. This check is specific to the qualified
+scratch projects and does not certify arbitrary third-party plugins.
