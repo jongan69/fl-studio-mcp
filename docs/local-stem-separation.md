@@ -126,6 +126,36 @@ fixture. Demucs is the stronger **first audition** here, not a reason to
 skip listening. The three fixtures do not prove performance on releases,
 sung vocals, or masters with bus processing. No source audio is included.
 
+### Try a real mix with headroom and a known vocal
+
+`fl_prepare_stem_input` makes an explicitly attenuated 44.1 kHz PCM16 WAV
+copy and records both hashes, gains, sample peaks, and unchanged frame
+count. Use the **prepared** mix when comparing or subtracting its stems.
+It does not limit, normalize for listening, or repair already-clipped audio.
+A stem can peak above its original mixture when interference is removed, so
+even a mix that is below full scale can require attenuation.
+
+We tested both pinned models on the 127.06-second A minor, 136 BPM demo
+`ETV Construction Kit - 005` from the
+[Producer Space archive](https://archive.org/details/producer-space-cc0-sample-library)
+([publisher's CC0 clearance](https://producerspace.com/license)). The unattenuated
+source reached −0.105 dBFS sample peak and Hybrid Demucs correctly refused a
+stem that would clip PCM16. Both models completed after applying the same
+−6 dB working gain to the mix and the supplied vocal references. The provided
+dry and wet vocals have matching geometry and their highest cross-correlation
+with the mix within ±1 s was at zero lag. We did not have all four authored
+stems for a reconstruction ground truth, so only the vocals were scored.
+
+| Vocal reference | Original mixture | Spleeter | Hybrid Demucs |
+| --- | ---: | ---: | ---: |
+| Dry vocal, SI-SDR | −6.8 dB | −0.5 dB | 1.5 dB |
+| Wet vocal, SI-SDR | −4.2 dB | 2.6 dB | 5.3 dB |
+
+The wet reference better represents this demo's mixed vocal. Hybrid Demucs was
+the better first audition on it, but the score does not establish transparent
+isolation. The figures do not rank bass or drums on the demo, and do not
+generalize to other tracks. No source audio is shipped.
+
 ## Replace a part without losing the original
 
 Loop one phrase where the chosen stem is reasonably clean. Identify its

@@ -200,6 +200,7 @@ def verify_native_export(
 
 
 def register_audio_tools(mcp):
+    from fl_studio_mcp.tools.stem_input import prepare_stem_input
     from fl_studio_mcp.tools.stem_separation import separate_stems
 
     mcp.tool(name="fl_audio_probe")(probe)
@@ -211,6 +212,7 @@ def register_audio_tools(mcp):
     mcp.tool(name="fl_delivery_copies")(delivery_copies)
     mcp.tool(name="fl_check_stems")(check_stems)
     mcp.tool(name="fl_separate_stems")(separate_stems)
+    mcp.tool(name="fl_prepare_stem_input")(prepare_stem_input)
 
 
 def export_midi(notes: list[dict], output: str, bpm: float = 126, ppq: int = 960) -> dict:

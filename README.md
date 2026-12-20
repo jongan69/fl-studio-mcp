@@ -39,8 +39,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 
 - Automatic live Audio Clip insertion, importing multiple arbitrary clips, and
   insertion when a neutral donor of the exact source geometry is unavailable.
-- Stem-isolation performance across real releases. The model comparison covers
-  authored EDM fixtures, not real-release or genre-wide performance.
+- Stem-isolation performance across real releases and instruments. The evidence
+  includes authored fixtures and one trance vocal reference, not broad validation.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
 - Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
