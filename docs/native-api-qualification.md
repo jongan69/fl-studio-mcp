@@ -43,3 +43,23 @@ WAVs contained signal on both inserts; the return was 14.63 dB below the
 source in this fixture, with 0.99999 sample correlation because no effect was
 loaded. This verifies a live parallel signal path, not Convolver setup or
 sidechain compression.
+
+
+### Effect slot mix
+
+`fl_list_effect_slots` inspects one non-Master insert and reports loaded
+plugins and wet/dry levels. It uses the host's dynamic slot count when
+available, otherwise the legacy ten-slot layout. An on/off flag is only shown
+when the host exposes it. `fl_edit_effect_mix` binds a stopped-project preview
+to the exact named track, slot, plugin identity and starting value. It writes
+one normalized mixer-slot mix, not the plugin's internal wet/dry parameter.
+It does not change routing, bypass, automation or the plugin itself.
+
+On macOS FL Studio 26.1.7 with MIDI scripting API 45, the immediate getter
+still returned the previous value after an acknowledged write. The MCP now
+waits for a separate settled readback. In a scratch FLP, a real stdio MCP call
+changed Fruity Compressor from 0.375 to 0.625; the adjacent Fruity Limiter
+remained at 1.0. Saving and reopening preserved both; the earlier preview was
+rejected. If readback differs or the project changes, inspect before trying
+again. The tool does not overwrite an unexpected third value during recovery.
+Dynamic layouts above ten slots have unit coverage only, not native proof.
