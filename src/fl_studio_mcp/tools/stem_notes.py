@@ -14,6 +14,7 @@ from pathlib import Path
 import mido
 
 from fl_studio_mcp.tools.audio import probe
+from fl_studio_mcp.tools.media_publish import publish_media_bundle, publish_media_file
 from fl_studio_mcp.tools.stem_separation import _publish_no_replace, _sha256
 
 MODEL_NAME = "nmp.onnx"
@@ -145,7 +146,7 @@ def draft_stem_notes(
         (stage / "stem-note-draft.json").write_text(
             json.dumps(result, allow_nan=False) + "\n", encoding="utf-8",
         )
-        _publish_no_replace(stage, dest)
+        publish_media_bundle(stage, dest, "stem-note-draft.json", _publish_no_replace)
     summary = {k: v for k, v in result.items() if k != "notes"}
     return {"path": str(dest / "stem-note-draft.json"), **summary,
             "first_candidates": [{k: v for k, v in note.items() if k != "bend_bins"}
@@ -204,7 +205,7 @@ def export_reviewed_stem_midi(
         checked = mido.MidiFile(stage)
         if sum(m.time for m in checked.tracks[0]) != terminal or _sha256(src) != digest:
             raise RuntimeError("Source changed or MIDI readback failed; nothing was written")
-        os.link(stage, path)
+        publish_media_file(stage, path)
     return {"path": str(path), "source_sha256": digest, "notes": len(notes),
             "bpm": project_bpm, "length_seconds": checked.length,
             "limits": "No pitch bends or quantization applied. Import into a new FL project."}

@@ -15,6 +15,8 @@ import wave
 from array import array
 from pathlib import Path
 
+from fl_studio_mcp.tools.media_publish import publish_media_bundle, staged_media_files
+
 ROLES = ("vocals", "drums", "bass", "other")
 MODEL_NAME = "spleeter-4stems.onnx"
 MODEL_SHA256 = "cc2078ed3a669b183c56f7e70fa6ba7ef9d9fee120a8539b78c2b50fed184cdd"
@@ -224,7 +226,7 @@ def separate_stems(source: str, output_dir: str, backend: str = "spleeter") -> d
         else:
             _infer(*config, snapshot, stage)
         files = [stage / f"{role}.wav" for role in ROLES]
-        if set(stage.iterdir()) != set(files):
+        if staged_media_files(stage) != set(files):
             raise ValueError("Backend must return exactly vocals, drums, bass and other")
         technical = _validate(snapshot, files)
         if _sha256(src) != source_digest or _sha256(snapshot) != source_digest:
@@ -243,5 +245,5 @@ def separate_stems(source: str, output_dir: str, backend: str = "spleeter") -> d
             "audition_required": True,
         }
         (stage / "manifest.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-        _publish_no_replace(stage, dest)
+        publish_media_bundle(stage, dest, "manifest.json", _publish_no_replace)
     return {"output_dir": str(dest), **receipt}

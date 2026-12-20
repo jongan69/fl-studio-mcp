@@ -18,6 +18,7 @@ from fl_studio_mcp.tools.harmony import (
     melody_events,
     validate_progression,
 )
+from fl_studio_mcp.tools.media_publish import publish_media_file
 
 PPQ = 480
 STEP = PPQ // 4
@@ -218,7 +219,7 @@ def export_genre_midi(
     with tempfile.TemporaryDirectory(prefix=".genre-midi-", dir=path.parent) as staging:
         temp = Path(staging) / "sketch.mid"
         temp.write_bytes(payload.getvalue())
-        os.link(temp, path)
+        publish_media_file(temp, path)
     warnings = list(plan["warnings"])
     if not scores[1]:
         warnings.append("Hardstyle bass lane is empty: tune and audition the kick tail first.")

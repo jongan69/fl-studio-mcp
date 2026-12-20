@@ -10,7 +10,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 [Capability audit and gaps](docs/remix-capability-audit.md) ·
 [Compact MCP setup](docs/compact-tools.md) ·
 [Genre and hybrid planning](docs/genre-role-blend.md) ·
-[Native API qualification](docs/native-api-qualification.md)
+[Native API qualification](docs/native-api-qualification.md) ·
+[External-drive media outputs](PRODUCTION.md#generated-media-on-external-drives)
 
 ## What works
 

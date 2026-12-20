@@ -10,6 +10,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from fl_studio_mcp.tools.audio import measure, probe, run
+from fl_studio_mcp.tools.media_publish import publish_media_bundle
 from fl_studio_mcp.tools.stem_separation import _pcm, _publish_no_replace, _samples, _sha256
 
 
@@ -162,5 +163,5 @@ def audition_stem_replacement(
         (stage / "replacement-audition.json").write_text(
             json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8",
         )
-        _publish_no_replace(stage, dest)
+        publish_media_bundle(stage, dest, "replacement-audition.json", _publish_no_replace)
     return {"directory": str(dest), **result}
