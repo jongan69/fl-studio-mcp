@@ -20,6 +20,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Check FL Studio | Reads live transport, tempo, patterns, channels and mixer state over a dedicated local MIDI port. |
 | Shape a groove | Controls existing FL patterns and channels. Guarded first-bar drum edits preview, bind to the current project, read back and refuse stale steps. |
 | Back up an edit | Copies a saved FLP without overwriting it. It does not capture unsaved changes, plugin binaries or external media. |
+| Check a saved arrangement | Lists saved clip positions and flags populated MIDI patterns not yet placed in the Playlist. Recognizes the observed initial 4/4 import marker for inspection only. |
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
 | Insert audio in a saved copy | [Matching local donor workflow](docs/saved-audio-relink.md#insert-a-new-clip-in-a-compatible-saved-copy), with single or 2–8 ordered placements. A native three-placement resave and waveform passed. Limited to compatible saved projects and exact matching PCM geometry. |
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
