@@ -93,16 +93,3 @@ This does not qualify loading custom impulses or two-audio-input ring
 modulation. On the same fixture the stock Frequency Shifter used its
 internal 200 Hz oscillator and produced 500 and 900 Hz from a 700 Hz input;
 the desired external 1100 Hz input would instead give 400 and 1800 Hz.
-
-### Live changed-flag preflight
-
-`fl_get_live_project_save_status` reads
-[Image-Line's documented changed flag](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm#general).
-Flag 0 means the host reports clean; 1 means dirty; 2 is still dirty even
-though the autosave flag is clean. A project loading, a failed load, an older
-controller without this action, or an unknown flag is not a clean result.
-
-Use this as read-only evidence alongside a positively identified scratch file
-and a verified checkpoint. The project title is only metadata. A clean result
-does not prove anything was ever saved and does not authorize changing the
-open project. This probe has stub coverage; native host verification is separate.
