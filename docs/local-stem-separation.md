@@ -91,6 +91,41 @@ attacks in a real track before deciding which model, or which stem, to use.
 Never splice estimates from different models and assume they reconstruct
 together.
 
+### Run a multi-fixture benchmark
+
+Use 2–12 distinct directories, each containing an authorized `mix.wav` and
+`ref-vocals.wav`, `ref-drums.wav`, `ref-bass.wav`, `ref-other.wav`. Export
+all five from the same time origin and with the same gain staging. For this
+test, the reference parts must reproduce the unmastered mix to at least 55 dB
+residual SNR; do not substitute generated stems as reference. Provision both
+backends above, then run:
+
+```sh
+uv run python scripts/benchmark_stems.py /path/to/new-results \
+  /path/to/house /path/to/half-time /path/to/drum-and-bass
+```
+
+The report binds input and output hashes and keeps each fixture/role score,
+both model receipts and inference times. The report is written after all runs
+complete. On an interrupted run, use a fresh output directory. Listen to each
+selected part and the subtract-only mix before using it for a replacement.
+
+On three new authored 126/148/174 BPM stereo fixtures (drum synthesis, bass and
+synth chords, and a speech sample with short repeats), the median SI-SDR was:
+
+| Stem | Spleeter | Hybrid Demucs |
+| --- | ---: | ---: |
+| Vocals | 13.4 | 18.2 |
+| Drums | 5.2 | 15.8 |
+| Bass | 12.9 | 19.2 |
+| Other | 3.2 | 7.1 |
+
+Both models struggled with half-time drums: 0.6 dB for Spleeter and 1.7 dB
+for Demucs. The loud, modulated bass and sparse drums made this a harder
+fixture. Demucs is the stronger **first audition** here, not a reason to
+skip listening. The three fixtures do not prove performance on releases,
+sung vocals, or masters with bus processing. No source audio is included.
+
 ## Replace a part without losing the original
 
 Loop one phrase where the chosen stem is reasonably clean. Identify its

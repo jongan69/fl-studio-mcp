@@ -7,7 +7,7 @@ were not executed. Features are not a cross-machine reliability or audio-quality
 | Workflow | Our workbench | Origami FL Studio Agent | Geezoria FLStudioMCP |
 | --- | --- | --- | --- |
 | Source audio | Local pinned Spleeter and Hybrid Demucs; exact-frame stem kit; ground-truth scoring, comparison of original/removal/replacement, reviewable pitch draft. | Local four-stem inference and loop preparation. Published split-quality fixture was synthetic. | Demucs or distinct DSP fallback; offline remix project builder. |
-| Playlist | Preview and persist moves/relinks on supported saved Audio Clips. New clip insertion is not yet qualified. | Native Bridge can add at the selected bar; arbitrary moves/removals aren't equivalent to add. | Copy-on-write pattern arrangement; separate builder creates Audio Clip channels. |
+| Playlist | Preview and persist moves/relinks on supported saved Audio Clips. Single-clip insertion is qualified with a matching local donor; arbitrary live insertions are not. | Native Bridge can add at the selected bar; arbitrary moves/removals aren't equivalent to add. | Copy-on-write pattern arrangement; separate builder creates Audio Clip channels. |
 | Instruments and edits | Guarded drum and plugin writes; 26 genre profiles, role-mixed multitrack MIDI, reviewed source-note export, original bass/saw/texture previews; no arbitrary plugin loader. | Native targeted note writes and stock preset/sample loading; not arbitrary VST support. | Offline FLP builder and preset grafting, with FL-version assumptions. |
 | Recovery | Byte-copy checkpoints, copy-only FLP edits, session-bound previews and explicit readback/rollback status. No general live undo guarantee. | Draft and undo operations; not all topology edits revert. | Preview-first transactions, version history, diff, and rollback. |
 | Render | Native macOS WAV render verified on a saved scratch project; manual split render verified. Offline audio QC and no-clobber media output; not blanket native support. | Live rendering captures playback; separate isolated CLI export. | Saved-project CLI export; that path cannot split mixer tracks. |
@@ -24,7 +24,7 @@ were not executed. Features are not a cross-machine reliability or audio-quality
 
 1. Separators are pinned locally. Qualify several authorized recordings with
    overlap stitching, cancellation, complete durations and listening for bleed;
-   do not generalize from the one controlled benchmark.
+   do not generalize from the authored fixture matrix.
 2. Write real Audio Clips in a new project on a pinned licensed FL build; prove
    the expected bar offsets before and after reopen, plus intact sample links.
    Also compare the source, a native bounce and a reopened bounce for pitch,
