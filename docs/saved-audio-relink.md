@@ -107,3 +107,20 @@ had a silent first bar. In the bar where two WAVs played, their sum matched
 the rendered PCM within one PCM16 count; the next bar matched its input
 sample for sample. This verified a narrow saved-copy workflow, not arbitrary
 live imports, grouped clips, complex routing, or a general FLP writer.
+
+## Portable Audio Clip copy (offline qualification)
+
+`fl_inspect_portable_audio_copy` checks whether a saved project's ordinary
+relative Audio Clip WAV links resolve beside it. For a saved scratch project
+with absolute WAV links, `fl_prepare_portable_audio_copy` previews which WAVs
+it would copy from one allowed media folder. Apply with the preview fingerprint
+and a new output folder. The source stays unchanged; the copy deduplicates
+equal WAVs, rewrites only Audio Clip paths, and preserves the Playlist offsets.
+
+One MCP proof copied two unique WAVs for three native Audio Clip channels,
+then moved the output to a clean directory. All three relative links
+revalidated at their original sample hashes and Playlist coordinates. This
+is a filesystem and saved-project check only. It does not collect sampler or
+plugin assets, Convolver IRs, stock packs, or custom settings. The new folder
+still needs an FL reopen, a WAV bounce matched to the reference, and validation
+on a second device before calling a complete remix session portable.
