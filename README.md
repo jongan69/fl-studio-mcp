@@ -21,7 +21,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Shape a groove | Controls existing FL patterns and channels. Guarded first-bar drum edits preview, bind to the current project, read back and refuse stale steps. |
 | Back up an edit | Copies a saved FLP without overwriting it. It does not capture unsaved changes, plugin binaries or external media. |
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
-| Insert one new clip in a saved copy | [Matching local donor workflow](docs/saved-audio-relink.md#insert-a-new-clip-in-a-compatible-saved-copy), verified by native resave and waveform. Limited to compatible saved projects and exact matching PCM geometry. |
+| Insert audio in a saved copy | [Matching local donor workflow](docs/saved-audio-relink.md#insert-a-new-clip-in-a-compatible-saved-copy), with single or 2–8 ordered placements. A native three-placement resave and waveform passed. Limited to compatible saved projects and exact matching PCM geometry. |
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
 | Separate local audio | [Optional Spleeter and Hybrid Demucs](docs/local-stem-separation.md) extract four stems locally. [A local benchmark](docs/local-stem-separation.md#run-a-multi-fixture-benchmark) compares isolation against known parts, not just reconstruction. Selected roles still need listening checks. |
@@ -37,8 +37,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 
 ## Not yet qualified
 
-- Automatic live Audio Clip insertion, importing multiple arbitrary clips, and
-  insertion when a neutral donor of the exact source geometry is unavailable.
+- Automatic live Audio Clip insertion or import without a neutral donor of
+  the exact source geometry. Multi-clip batch insertion remains donor-bound.
 - Stem-isolation performance across real releases and instruments. The evidence
   includes authored fixtures and one trance vocal reference, not broad validation.
 - Automatic transcription of isolated parts into reliable editable notes. For now,

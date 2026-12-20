@@ -82,3 +82,28 @@ and all 88,200 in-clip rendered frames matched the incoming WAV exactly.
 The earlier bootstrapped donor is rejected. Unsupported layout, existing
 automation, overlaps, tempo mismatch or stale inputs are held. No native
 donor, project, proprietary channel defaults or audio files are bundled.
+
+
+### Place a set of stems in one saved copy
+
+`fl_insert_saved_audio_clips` applies 2–8 ordered placements as one copy.
+Supply each WAV, its matching neutral donor FLP and bounce, the target
+bar, and Playlist track. Stems of identical geometry can share one donor.
+Use a single common downbeat and different Playlist tracks for aligned
+stems. These are Playlist track numbers, **not** mixer assignments; the
+new Audio Clip channels retain the qualified donor's direct Master route.
+
+The preview binds each WAV, donor and bounce, placement order and final
+planned FLP digest. Pass the same ordered plan, preview digest and a new
+sibling output path to apply it. The tool builds all edits in memory and
+publishes only the final copy. An overlap detected against an earlier edit,
+an input change, a stale preview or an existing output does not publish a
+partial batch. The source project remains unchanged.
+
+On macOS FL Studio 26.1.7.5421, compact stdio generated three placements
+(two WAVs at bar 2 on different tracks, then another at bar 3). FL resaved
+and reopened all three links and positions, and a native six-second bounce
+had a silent first bar. In the bar where two WAVs played, their sum matched
+the rendered PCM within one PCM16 count; the next bar matched its input
+sample for sample. This verified a narrow saved-copy workflow, not arbitrary
+live imports, grouped clips, complex routing, or a general FLP writer.

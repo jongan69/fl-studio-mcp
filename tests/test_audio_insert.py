@@ -137,3 +137,58 @@ def test_rejects_non_neutral_donor_bounce(tmp_path, render):
     audio_insert.Path(render).write_bytes(b"wrong-donor-waveform")
     with pytest.raises(ValueError, match="neutral waveform"):
         audio_insert.insert_saved_audio_clip(str(project), str(donor), str(sample), 2, 2, render)
+
+
+def _batch_fixture(tmp_path, render):
+    project, donor = src(tmp_path, "target"), src(tmp_path, "donor")
+    paths = [make_wav(tmp_path / f"new-{i}.wav", frames=96000, value=i + 2)
+             for i in range(3)]
+    plan = [audio_insert.AudioPlacement(str(wav), str(donor), render, bar, track)
+            for wav, bar, track in zip(paths, (2, 1, 3), (4, 2, 4), strict=True)]
+    return project, paths, plan
+
+
+def test_batch_only_publishes_one_verified_sibling(tmp_path, render):
+    project, _, plan = _batch_fixture(tmp_path, render)
+    output = tmp_path / "batch.flp"
+    original = project.read_bytes()
+    initial_files = set(tmp_path.iterdir())
+    p = audio_insert.insert_saved_audio_clips(str(project), plan)
+    assert set(tmp_path.iterdir()) == initial_files
+    r = audio_insert.insert_saved_audio_clips(
+        str(project), plan, str(output), p["preview_sha256"],
+    )
+    assert set(tmp_path.iterdir()) - initial_files == {output}
+    assert r["status"] == "saved_copy_verified" and not r["native_reopen_verified"]
+    assert audio_insert._digest_file(output) == p["planned_output_sha256"]
+    _, channels, rows = playlist._parse(output.read_bytes())
+    assert len(channels) == 4
+    assert [(t, c, track) for _, t, c, _, track, _ in rows] == [
+        (0, 0, 1), (0, 2, 2), (384, 1, 4), (768, 3, 4),
+    ]
+    assert project.read_bytes() == original
+
+
+def test_batch_collision_does_not_publish_earlier_edits(tmp_path, render):
+    from dataclasses import replace
+
+    project, _, plan = _batch_fixture(tmp_path, render)
+    before = set(tmp_path.iterdir())
+    plan[-1] = replace(plan[-1], target_bar=2)
+    with pytest.raises(ValueError, match="Placement 3: .*overlap"):
+        audio_insert.insert_saved_audio_clips(str(project), plan, str(tmp_path / "out.flp"))
+    assert set(tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize("changed", ["input", "order"])
+def test_batch_preview_binds_content_and_order(tmp_path, render, changed):
+    project, paths, plan = _batch_fixture(tmp_path, render)
+    p = audio_insert.insert_saved_audio_clips(str(project), plan)
+    if changed == "input":
+        make_wav(paths[-1], frames=96000, value=42)
+    else:
+        plan.reverse()
+    output = tmp_path / "out.flp"
+    with pytest.raises(ValueError, match="stale"):
+        audio_insert.insert_saved_audio_clips(str(project), plan, str(output), p["preview_sha256"])
+    assert not output.exists()

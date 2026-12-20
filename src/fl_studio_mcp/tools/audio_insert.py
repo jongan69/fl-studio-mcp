@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
+from dataclasses import dataclass
 from pathlib import Path
 
 from fl_studio_mcp.tools.clip_fidelity import verify_neutral_clip_render
@@ -161,29 +162,15 @@ def _patched_donor_channel(
     return b"".join(chunks)
 
 
-def insert_saved_audio_clip(
-    project: str,
-    donor_project: str,
-    wav: str,
-    target_bar: int,
-    track: int,
+def _plan_audio_clip(
+    source: Path, raw: bytes, donor_project: str, wav: str, target_bar: int, track: int,
     donor_render: str,
-    output: str | None = None,
-    expected_preview_sha256: str | None = None,
-) -> dict:
-    """Insert a new FL audio channel and full WAV via a native-saved scratch donor.
-
-    For supported FL 26.1.7.5421 fixed-4/4 project copies only. Donor must be
-    a native-saved scratch project with one default, full, unedited audio clip.
-    Preview verifies the supplied isolated donor bounce and binds its digest
-    along with both projects, both audio files, bar and track. Apply requires
-    that exact preview receipt and a new sibling FLP. Does not open or save FL.
-    """
+):
+    """Build and reparse one in-memory insert; return dependency checks for publication."""
     if type(target_bar) is not int or not 1 <= target_bar <= 999:
         raise ValueError("Use a whole target bar from 1 to 999")
     if type(track) is not int or not 1 <= track <= 500:
         raise ValueError("Use a Playlist track from 1 to 500")
-    source, raw = _read_project(project)
     donor_path, donor = _read_project(donor_project)
     if source.samefile(donor_path):
         raise ValueError("Provide a separate native-saved scratch donor")
@@ -321,32 +308,126 @@ def insert_saved_audio_clip(
         "length_ticks": clip_length,
         "native_reopen_verified": False,
     }
-    signature = hashlib.sha256(
+    def check_dependencies():
+        if (
+            _read_project(donor_project) != (donor_path, donor)
+            or Path(wav).expanduser().resolve(strict=True) != sample
+            or _safe_sample(donor_info[196], donor_path.parent) != donor_sample
+            or _pcm_wav(sample) != audio
+            or _pcm_wav(donor_sample) != donor_audio
+            or _digest_file(Path(donor_render).expanduser().resolve(strict=True))
+            != neutral["render_sha256"]
+        ):
+            raise ValueError("Project or WAV changed during verification")
+
+    return updated, receipt, check_dependencies
+
+
+def _signature(receipt: dict) -> str:
+    return hashlib.sha256(
         json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+
+
+def _publish_verified(source, raw, updated, output, check_dependencies):
+    dest = Path(output).expanduser().absolute()
+    if dest.parent.resolve(strict=True) != source.parent or dest.suffix.lower() != ".flp":
+        raise ValueError("Choose a new sibling FLP so existing relative media links stay intact")
+    for check in check_dependencies:
+        check()
+    if _read_project(str(source)) != (source, raw):
+        raise ValueError("Project or WAV changed during verification")
+    _publish_relink(dest, updated)
+    return str(dest)
+
+
+def insert_saved_audio_clip(
+    project: str,
+    donor_project: str,
+    wav: str,
+    target_bar: int,
+    track: int,
+    donor_render: str,
+    output: str | None = None,
+    expected_preview_sha256: str | None = None,
+) -> dict:
+    """Insert a new FL audio channel and full WAV via a native-saved scratch donor.
+
+    For supported FL 26.1.7.5421 fixed-4/4 project copies only. Donor must be
+    a native-saved scratch project with one default, full, unedited audio clip.
+    Preview verifies the supplied isolated donor bounce and binds its digest
+    along with both projects, both audio files, bar and track. Apply requires
+    that exact preview receipt and a new sibling FLP. Does not open or save FL.
+    """
+    source, raw = _read_project(project)
+    updated, receipt, check = _plan_audio_clip(
+        source, raw, donor_project, wav, target_bar, track, donor_render,
+    )
+    signature = _signature(receipt)
     receipt["preview_sha256"] = signature
     if output is None:
         return {"status": "preview", **receipt}
     if expected_preview_sha256 != signature:
         raise ValueError("Preview is missing or stale; source and output were not modified")
-    dest = Path(output).expanduser().absolute()
-    if dest.parent.resolve(strict=True) != source.parent or dest.suffix.lower() != ".flp":
-        raise ValueError("Choose a new sibling FLP so existing relative media links stay intact")
-    if (
-        _read_project(str(source))[1] != raw
-        or _read_project(str(donor_path))[1] != donor
-        or Path(wav).expanduser().resolve(strict=True) != sample
-        or _safe_sample(donor_info[196], donor_path.parent) != donor_sample
-        or _pcm_wav(sample) != audio
-        or _pcm_wav(donor_sample) != donor_audio
-        or _digest_file(Path(donor_render).expanduser().resolve(strict=True))
-        != neutral["render_sha256"]
-    ):
-        raise ValueError("Project or WAV changed during verification")
-    _publish_relink(dest, updated)
+    dest = _publish_verified(source, raw, updated, output, [check])
     return {
         "status": "saved_copy_verified",
-        "output": str(dest),
+        "output": dest,
         "output_sha256": hashlib.sha256(updated).hexdigest(),
         **receipt,
     }
+
+
+@dataclass(frozen=True)
+class AudioPlacement:
+    wav: str
+    donor_project: str
+    donor_render: str
+    target_bar: int
+    track: int
+
+
+def insert_saved_audio_clips(
+    project: str,
+    placements: list[AudioPlacement],
+    output: str | None = None,
+    expected_preview_sha256: str | None = None,
+) -> dict:
+    """Preview 2–8 donor-verified WAV placements and publish a single sibling FLP.
+
+    For supported FL Studio 26.1.7.5421 projects only. Each WAV needs an exact
+    geometry donor and neutral render, same tempo/PPQ, and no same-track
+    overlap. Preview binds the ordered edits, inputs and final bytes. No
+    intermediate project is written; on any error there is no partial batch.
+    """
+    if not 2 <= len(placements) <= 8:
+        raise ValueError("Batch requires 2–8 ordered audio placements")
+    source, raw = _read_project(project)
+    updated = raw
+    clips, checks = [], []
+    for i, row in enumerate(placements, 1):
+        try:
+            updated, receipt, check = _plan_audio_clip(
+                source, updated, row.donor_project, row.wav, row.target_bar, row.track,
+                row.donor_render,
+            )
+        except (ValueError, OSError) as exc:
+            raise ValueError(f"Placement {i}: {exc}") from exc
+        clips.append({k: v for k, v in receipt.items()
+                      if k not in {"source", "source_sha256", "native_reopen_verified"}})
+        checks.append(check)
+    result = {
+        "source": str(source),
+        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "planned_output_sha256": hashlib.sha256(updated).hexdigest(),
+        "clips": clips,
+        "native_reopen_verified": False,
+    }
+    signature = _signature(result)
+    result["preview_sha256"] = signature
+    if output is None:
+        return {"status": "preview", **result}
+    if expected_preview_sha256 != signature:
+        raise ValueError("Batch preview is missing or stale; source and output were not modified")
+    dest = _publish_verified(source, raw, updated, output, checks)
+    return {"status": "saved_copy_verified", "output": dest, **result}
