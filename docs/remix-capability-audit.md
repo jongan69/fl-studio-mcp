@@ -6,11 +6,11 @@ were not executed. Features are not a cross-machine reliability or audio-quality
 
 | Workflow | Our workbench | Origami FL Studio Agent | Geezoria FLStudioMCP |
 | --- | --- | --- | --- |
-| Source audio | Inspect one audio stream; fit a phrase from pre-separated stems; exact-frame kit and bar manifest. | Local four-stem inference and loop preparation. Published split-quality fixture was synthetic. | Demucs or distinct DSP fallback; offline remix project builder. |
-| Playlist | Manual import from track and bar manifest. | Native Bridge can add at the selected bar; arbitrary moves/removals aren't equivalent to add. | Copy-on-write pattern arrangement; separate builder creates Audio Clip channels. |
-| Instruments and edits | Drum steps, existing plugin parameters, manual Piano Roll script; no automatic plugin loading. | Native targeted note writes and stock preset/sample loading; not arbitrary VST support. | Offline FLP builder and preset grafting, with FL-version assumptions. |
-| Recovery | Byte-copy project checkpoints, no FLP binary edits or live undo guarantee. | Draft and undo operations; not all topology edits revert. | Preview-first transactions, version history, diff, and rollback. |
-| Render | Manual export is qualified; experimental macOS saved-copy CLI wrapper uses staged tests. WAV QC, reference comparison, and stem null test. | Live rendering captures playback; separate isolated CLI export. | Saved-project CLI export; that path cannot split mixer tracks. |
+| Source audio | Local pinned Spleeter and Hybrid Demucs; exact-frame stem kit; ground-truth scoring, comparison of original/removal/replacement, reviewable pitch draft. | Local four-stem inference and loop preparation. Published split-quality fixture was synthetic. | Demucs or distinct DSP fallback; offline remix project builder. |
+| Playlist | Preview and persist moves/relinks on supported saved Audio Clips. New clip insertion is not yet qualified. | Native Bridge can add at the selected bar; arbitrary moves/removals aren't equivalent to add. | Copy-on-write pattern arrangement; separate builder creates Audio Clip channels. |
+| Instruments and edits | Guarded drum and plugin writes; 26 genre profiles, role-mixed multitrack MIDI, reviewed source-note export, original bass/saw/texture previews; no arbitrary plugin loader. | Native targeted note writes and stock preset/sample loading; not arbitrary VST support. | Offline FLP builder and preset grafting, with FL-version assumptions. |
+| Recovery | Byte-copy checkpoints, copy-only FLP edits, session-bound previews and explicit readback/rollback status. No general live undo guarantee. | Draft and undo operations; not all topology edits revert. | Preview-first transactions, version history, diff, and rollback. |
+| Render | Native macOS WAV render verified on a saved scratch project; manual split render verified. Offline audio QC and no-clobber media output; not blanket native support. | Live rendering captures playback; separate isolated CLI export. | Saved-project CLI export; that path cannot split mixer tracks. |
 
 ## Code reviewed
 
@@ -22,12 +22,13 @@ were not executed. Features are not a cross-machine reliability or audio-quality
 
 ## Acceptance gates for remaining work
 
-1. Pin a local separator and model weights with notices. Check overlap stitching,
-   cancellation, and completeness with several authorized recordings, then listen
-   to the solo stems for bleed and artifacts.
+1. Separators are pinned locally. Qualify several authorized recordings with
+   overlap stitching, cancellation, complete durations and listening for bleed;
+   do not generalize from the one controlled benchmark.
 2. Write real Audio Clips in a new project on a pinned licensed FL build; prove
    the expected bar offsets before and after reopen, plus intact sample links.
-   Don't infer Playlist edits from channel names or from a manifest.
+   Also compare the source, a native bounce and a reopened bounce for pitch,
+   envelope and unintended stretching. Don't infer this from a manifest.
 3. Render the same scratch session, including tails, and verify length, silence,
    audible phrase alignment, and mix/stem reconstruction where applicable.
 4. Compare the same eight-bar exercise across all three systems for time to
