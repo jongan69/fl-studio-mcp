@@ -23,3 +23,8 @@ notes. Both ends of the local bridge must be updated before using the new tools.
 Tests exercise controller and MCP calls with mocked FL APIs, argument slots,
 sparse pattern IDs, and preview or failed-write behavior. Native FL UI color
 and parameter verification was not part of these tests.
+
+Native macOS FL Studio 26.1.7 smoke: transport reported 168 BPM, four named
+Playlist tracks and one pattern were returned, and a Playlist metadata preview
+reported current/desired values without writing. Unit tests cover writes and
+readback; this app smoke used the preview only.

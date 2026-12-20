@@ -181,3 +181,10 @@ the native WAV and the expected song duration including tails. It decodes the WA
 reports loudness and peak, and flags stale, silent or wrong-duration exports.
 The project and export hashes identify the files inspected. The checks do not
 prove that the WAV came from that project or that every intended part is audible.
+
+## Optional offline stem separation
+
+[`fl_separate_stems` setup and limitations](docs/local-stem-separation.md):
+four source-aligned WAVs and an integrity receipt from a separately provisioned
+local CPU backend. The adapter is fixture-tested; real-model inference and
+production listening have not been verified in this checkout.

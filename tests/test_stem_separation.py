@@ -1,0 +1,110 @@
+import hashlib
+import json
+import subprocess
+import wave
+from pathlib import Path
+from struct import pack
+
+import pytest
+
+from fl_studio_mcp.tools import stem_separation as stem
+
+
+def wav(path: Path, sample: int, frames: int = 300, rate: int = 44_100):
+    with wave.open(str(path), "wb") as f:
+        f.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+        f.writeframes(pack("<hh", sample, -sample) * frames)
+
+
+def fake_infer(exe, model, source, stage):
+    for name, sample in zip(stem.ROLES, [1024, 512, 256, 208]):
+        wav(stage / f"{name}.wav", sample)
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    src, out = tmp_path / "song.wav", tmp_path / "stems"
+    wav(src, 2000)
+    monkeypatch.setattr(stem, "_configuration", lambda: (Path("/python"), Path("/model")))
+    monkeypatch.setattr(stem, "_infer", fake_infer)
+    return src, out
+
+
+def test_atomic_bundle_exact_reconstruction_and_artifact_hashes(project):
+    src, out = project
+    result = stem.separate_stems(str(src), str(out))
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["technical"] == {
+        "frames": 300,
+        "channels": 2,
+        "sample_rate": 44_100,
+        "reconstruction_snr_db": None,
+        "reconstruction_exact": True,
+    }
+    assert manifest["source_sha256"] == hashlib.sha256(src.read_bytes()).hexdigest()
+    assert result["audition_required"] is True
+    for role, artifact in manifest["stems"].items():
+        assert hashlib.sha256((out / f"{role}.wav").read_bytes()).hexdigest() == artifact["sha256"]
+    with pytest.raises(FileExistsError):
+        stem.separate_stems(str(src), str(out))
+
+
+@pytest.mark.parametrize("failure", ["missing", "unaligned", "unrelated", "timeout", "source_edit"])
+def test_never_publish_invalid_or_partial_results(project, monkeypatch, failure):
+    src, out = project
+
+    def broken(exe, model, source, stage):
+        fake_infer(exe, model, source, stage)
+        if failure == "missing":
+            (stage / "other.wav").unlink()
+        elif failure == "unaligned":
+            wav(stage / "other.wav", 208, frames=299)
+        elif failure == "unrelated":
+            wav(stage / "other.wav", -15000)
+        elif failure == "source_edit":
+            wav(src, 1)
+        else:
+            raise subprocess.TimeoutExpired("fake-worker", 1)
+
+    monkeypatch.setattr(stem, "_infer", broken)
+    with pytest.raises((ValueError, subprocess.TimeoutExpired)):
+        stem.separate_stems(str(src), str(out))
+    assert not out.exists()
+    assert not list(out.parent.glob(".flmcp-stems-*"))
+
+
+def test_concurrent_empty_dir_is_never_replaced(project, monkeypatch):
+    src, out = project
+
+    def racing(exe, model, source, stage):
+        fake_infer(exe, model, source, stage)
+        out.mkdir()
+
+    monkeypatch.setattr(stem, "_infer", racing)
+    with pytest.raises(FileExistsError):
+        stem.separate_stems(str(src), str(out))
+    assert out.is_dir() and not list(out.iterdir())
+
+
+def test_backend_disabled_until_provisioned(tmp_path, monkeypatch):
+    monkeypatch.delenv("FL_MCP_STEM_PYTHON", raising=False)
+    monkeypatch.delenv("FL_MCP_STEM_MODEL_DIR", raising=False)
+    src = tmp_path / "song.wav"
+    wav(src, 2000)
+    with pytest.raises(RuntimeError, match="FL_MCP_STEM_PYTHON"):
+        stem.separate_stems(str(src), str(tmp_path / "stems"))
+
+
+def test_inference_invokes_only_the_pinned_entry_point(monkeypatch):
+    def fake_run(argv, **kw):
+        assert argv[0:2] == ["/python with spaces", "-I"]
+        assert Path(argv[2]).name == "_stem_worker.py"
+        assert argv[3:] == ["/model", "/test source.wav", "/stage"]
+        assert kw["timeout"] == 600
+        assert not kw.get("shell")
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(stem.subprocess, "run", fake_run)
+    stem._infer(
+        Path("/python with spaces"), Path("/model"), Path("/test source.wav"), Path("/stage")
+    )
