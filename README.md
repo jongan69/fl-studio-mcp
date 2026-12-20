@@ -8,7 +8,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 [Remix and Playlist workflows](PRODUCTION.md#remix-workbench) ·
 [Sound-design audition](docs/sound-design-workflow.md) ·
 [Capability audit and gaps](docs/remix-capability-audit.md) ·
-[Compact MCP setup](docs/compact-tools.md)
+[Compact MCP setup](docs/compact-tools.md) ·
+[Genre and hybrid planning](docs/genre-role-blend.md)
 
 ## What works
 
