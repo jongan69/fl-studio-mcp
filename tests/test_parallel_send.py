@@ -78,3 +78,45 @@ def test_cannot_claim_level_change_without_native_readback(controller):
     r = controller.guarded_parallel_send({**args, "preview_token": p["preview_token"]})
     assert r["status"] == "rollback_verified"
     assert active == {(1, 0), (2, 0), (3, 0)}
+
+
+def test_explicit_zero_sidechain_preserves_master_edges(controller):
+    active, gains, args = setup(controller)
+    active.remove((1, 0))  # The source can be used only for modulation.
+    args["level"] = 0.0
+    run = controller.guarded_parallel_send
+    p = run(args, sidechain=True)
+    assert p["direct_master_levels"] == (None, .8)
+    results = []
+
+    def route(i, j, on, _):
+        results.append(gains[i, j])
+        active.add((i, j))
+
+    controller.mixer.setRouteTo.side_effect = route
+    q = run({**args, "preview_token": p["preview_token"]}, sidechain=True)
+    assert q["observed"] == (True, 0)
+    assert results == [0.0] and (1, 0) not in active
+
+
+def test_sidechain_will_not_convert_or_disable_audible_send(controller):
+    active, gains, args = setup(controller)
+    active.add((1, 2))
+    gains[1, 2] = .1
+    for enabled, gain in ((True, 0.0), (False, None)):
+        with pytest.raises(ValueError, match="existing audible"):
+            controller.guarded_parallel_send(
+                {**args, "enabled": enabled, "level": gain}, sidechain=True,
+            )
+    controller.mixer.setRouteTo.assert_not_called()
+
+
+def test_sidechain_does_not_activate_without_confirmed_zero(controller):
+    active, _, args = setup(controller)
+    controller.mixer.setRouteToLevel.side_effect = None
+    args["level"] = 0.0
+    run = controller.guarded_parallel_send
+    p = run(args, sidechain=True)
+    result = run({**args, "preview_token": p["preview_token"]}, sidechain=True)
+    assert result["status"] == "rollback_verified" and (1, 2) not in active
+    controller.mixer.setRouteTo.assert_not_called()
