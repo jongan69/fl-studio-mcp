@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import mido
@@ -58,9 +59,101 @@ SWELL = {"trouse", "progressive-trance", "classic-trance", "progressive-melodic-
 BREAK = {"big-room", "hardstyle", "classic-trance", "melodic-dubstep", "dubstep-brostep"}
 
 
+@dataclass(frozen=True)
+class EDMSection:
+    kind: str
+    bars: int
+    label: str | None = None
+    mute_roles: tuple[str, ...] = ()
+
+
+SECTIONS = ("intro", "groove", "breakdown", "build", "drop", "outro")
+
+
+def _section_layout(bars, sections):
+    if sections is None:
+        if bars not in (4, 8, 16):
+            raise ValueError("A sketch without sections uses 4, 8 or 16 bars")
+        return []
+    if not 2 <= len(sections) <= 24 or type(bars) is not int or not 8 <= bars <= 128:
+        raise ValueError("Use 2–24 sections spanning 8–128 bars")
+    at = 0
+    layout = []
+    for section in sections:
+        if (
+            section.kind not in SECTIONS or type(section.bars) is not int
+            or not 2 <= section.bars <= 32
+        ):
+            raise ValueError("Each section needs a valid kind and 2–32 bars")
+        label = section.label if section.label is not None else section.kind.title()
+        if (
+            not 1 <= len(label) <= 40 or not label.isascii()
+            or not label.isprintable() or not label.strip()
+        ):
+            raise ValueError("Use a printable ASCII section label of 1–40 characters")
+        mutes = set(section.mute_roles)
+        if mutes - set(ROLES) or len(mutes) != len(section.mute_roles):
+            raise ValueError("Mute distinct generated roles: drums, bass, harmony or texture")
+        layout.append({"kind": section.kind, "label": label, "start_bar": at + 1,
+                       "bars": section.bars, "mute_roles": list(section.mute_roles)})
+        at += section.bars
+    if at != bars:
+        raise ValueError("Section lengths must add up to the requested total bars")
+    return layout
+
+
+def _section_score(scores, layout):
+    by_bar = []
+    for section in layout:
+        by_bar.extend((section, local) for local in range(section["bars"]))
+    arranged = [[] for _ in scores]
+    for i, (role, events) in enumerate(zip(ROLES, scores, strict=True)):
+        for start, end, pitch, velocity in events:
+            section, local = by_bar[start // BAR]
+            kind, length = section["kind"], section["bars"]
+            if role in section["mute_roles"]:
+                continue
+            if kind == "breakdown" and role in ("drums", "bass"):
+                continue
+            if kind == "build":
+                if role == "bass" or (role == "drums" and pitch == 36):
+                    continue
+                # The authored snare roll below owns the buildup snare lane.
+                if role == "drums" and pitch == 38:
+                    continue
+                if local == length - 1:
+                    gap = (start // BAR + 1) * BAR - 2 * STEP
+                    if start >= gap:
+                        continue
+                    end = min(end, gap)
+            if kind == "intro" and local < length // 2 and role in ("bass", "harmony"):
+                continue
+            if kind == "outro" and role in ("harmony", "texture"):
+                continue
+            if kind == "outro" and local >= length // 2 and role == "bass":
+                continue
+            vel = max(1, min(127, velocity + {
+                "intro": -16, "groove": 0, "breakdown": -12,
+                "build": -10 + round(12 * local / (length - 1)),
+                "drop": 9, "outro": -12,
+            }[kind]))
+            arranged[i].append((start, end, pitch, vel))
+    for bar, (section, local) in enumerate(by_bar):
+        if section["kind"] != "build" or "drums" in section["mute_roles"]:
+            continue
+        length = section["bars"]
+        interval = 4 if local < length / 2 else 2 if local < length - 1 else 1
+        end_step = 14 if local == length - 1 else 16
+        for step in range(0, end_step, interval):
+            start = bar * BAR + step * STEP
+            velocity = min(106, 54 + round(30 * local / (length - 1)) + step)
+            arranged[0].append((start, start + STEP // 3, 38, velocity))
+    return arranged
+
+
 def _score(
     plan: dict, root: int, mode: str, bars: int,
-    progression: list[ChordBar] | None, voice_leading: bool,
+    progression: list[ChordBar] | None, voice_leading: bool, sectional: bool = False,
 ) -> list[list[tuple[int, ...]]]:
     roles = {role: data["profile"] for role, data in plan["roles"].items()}
     scale = (0, 2, 3, 5, 7, 8, 10) if mode == "minor" else (0, 2, 4, 5, 7, 9, 11)
@@ -71,7 +164,7 @@ def _score(
         chord = progression[bar % len(progression)] if progression else None
         degree = chord.degree - 1 if chord else cycle[bar % 4]
         bass_degree = chord.bass_degree - 1 if chord and chord.bass_degree else degree
-        rest = roles["arrangement"] in BREAK and bar == bars // 2 - 1
+        rest = not sectional and roles["arrangement"] in BREAK and bar == bars // 2 - 1
         fill = bar % 4 == 3 and not rest
 
         def note(track, step, gate, pitch, velocity):
@@ -158,16 +251,20 @@ def export_genre_midi(
     progression: list[ChordBar] | None = None,
     voice_leading: bool = False,
     melody: list[LeadNote] | None = None,
+    sections: list[EDMSection] | None = None,
 ) -> dict:
     """Export an original MIDI sketch into a new .mid; never changes a live project.
 
     Specify a key and one role source at a time for controlled A/B comparisons.
-    Tracks carry editable notes; they do not promise instrument or plugin parity.
+    For an 8–128 bar song draft, supply a named sectional form. Section moves
+    only modify generated backing roles; supplied lead notes retain exact timing.
+    Tracks carry editable notes, not plugins or audio.
     """
     name = tonic.strip().upper().replace("♯", "#").replace("♭", "B")
     name = FLATS.get(name, name)
-    if name not in ROOTS or mode not in ("minor", "major") or bars not in (4, 8, 16):
-        raise ValueError("Choose a note-name tonic, major or minor, and 4, 8 or 16 bars")
+    if name not in ROOTS or mode not in ("minor", "major") or type(bars) is not int:
+        raise ValueError("Choose a note-name tonic, major or minor, and an integer bar count")
+    layout = _section_layout(bars, sections)
     validate_progression(bars, progression)
     lead = melody_events(melody, PPQ, bars * BAR) if melody is not None else None
     plan = plan_genre_blend(anchor, project_bpm, secondary, role_sources)
@@ -184,8 +281,16 @@ def export_genre_midi(
     conductor.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(project_bpm)))
     conductor.append(mido.MetaMessage("time_signature", numerator=4, denominator=4))
     terminal = bars * BAR
-    conductor.append(mido.MetaMessage("end_of_track", time=terminal))
-    scores = _score(plan, ROOTS.index(name), mode, bars, progression, voice_leading)
+    previous_marker = 0
+    for section in layout:
+        tick = (section["start_bar"] - 1) * BAR
+        conductor.append(mido.MetaMessage("marker", text=section["label"],
+                                          time=tick - previous_marker))
+        previous_marker = tick
+    conductor.append(mido.MetaMessage("end_of_track", time=terminal - previous_marker))
+    scores = _score(plan, ROOTS.index(name), mode, bars, progression, voice_leading, bool(layout))
+    if layout:
+        scores = _section_score(scores, layout)
     roles, channels = ROLES, CHANNELS
     if lead is not None:
         scores.append(lead)
@@ -229,5 +334,6 @@ def export_genre_midi(
         "tracks": receipts, "warnings": warnings,
         "progression": [vars(chord) for chord in progression] if progression else None,
         "voice_leading": voice_leading,
+        "sections": layout,
         "import": "Use File > Import > MIDI in a new FL project; create one channel per track.",
     }

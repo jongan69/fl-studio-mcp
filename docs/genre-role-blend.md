@@ -102,3 +102,29 @@ Audition the MIDI across the loop boundary. Voicing and routing are separate:
 keep the lead, chord bed, texture, and sub independently adjustable when
 assigning instruments. Moving voices mechanically does not test the emotional
 effect, and original full-song arrangement is still a separate step.
+
+
+## Beyond the loop: write an editable section form
+
+Pass `sections` to `fl_export_genre_midi` for an 8–128 bar draft. Each
+section has a `kind` (`intro`, `groove`, `breakdown`, `build`, `drop`,
+or `outro`), a length `bars`, an optional `label` and optional
+`mute_roles`. The section lengths must add up to the requested `bars`.
+For example, 8 intro + 8 groove + 8 breakdown + 8 build + 16 drop + 8
+breakdown + 8 outro makes a 64-bar, two-minute draft at 128 BPM.
+
+The breakdown drops the generated drums and bass. The build replaces the
+backing snare with a progressively denser roll, holds back the kick and
+bass, and leaves a half-beat gap in the generated arrangement. The drop
+restores the rhythm. A role can also be muted for a particular section.
+Harmony's bar position and smooth inversions remain continuous across
+sections. Explicit lead notes are kept at the supplied beats, even through
+the backing gap. The producer chooses the melody, patches, layered kick,
+FX transitions and final levels.
+
+The exported SMF has one conductor track with section markers and a note
+track per role. Compact stdio produced the 64-bar draft. On macOS FL Studio
+26.1.7, File → Import → MIDI, **Start new project** and **Create one channel
+per track** loaded the five named parts at 128 BPM in one editable pattern.
+This does not create individual native Playlist patterns, guarantee that the
+host preserves MIDI markers, or assign production-ready patches.

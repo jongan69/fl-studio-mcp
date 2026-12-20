@@ -27,7 +27,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Separate local audio | [Optional Spleeter and Hybrid Demucs](docs/local-stem-separation.md) extract four stems locally. [A local benchmark](docs/local-stem-separation.md#run-a-multi-fixture-benchmark) compares isolation against known parts, not just reconstruction. Selected roles still need listening checks. |
 | Draft and review stem notes | [Optional local note candidates](docs/local-stem-separation.md#reviewable-note-candidates); export the reviewed part as MIDI without moving its timing or changing the source. |
 | Compare a replacement in context | Creates original, removal-only and replacement versions from aligned WAVs; reports attenuation-only loudness matching for A/B. Does not infer that the replacement plays the right notes. |
-| Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. FL MIDI import and a scratch render were verified manually. |
+| Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. Optional sectional drafts span 8–128 bars; a 64-bar draft imported as five editable channels. |
 | Route a parallel FX return | [Preview a native mixer send](docs/native-api-qualification.md#parallel-send-control) with exact level and unchanged direct Master paths. Save/reopen and split-track signal verified on Mac. |
 | Verify a native convolution return | [Preloaded Fruity Convolver](docs/native-api-qualification.md#preloaded-convolution-return) and a guarded parallel send; native splits prove unchanged dry, isolated tail, and a summed master. |
 | Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
@@ -45,6 +45,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
 - Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
   loading, and writing persistent Playlist automation clips.
+- Pattern-per-section generation and automatic native patch assignment for whole songs.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
 

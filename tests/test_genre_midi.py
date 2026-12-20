@@ -73,3 +73,54 @@ def test_no_output_on_unspecified_grid_or_wrong_suffix(tmp_path):
     with pytest.raises(ValueError, match=r"imports \.mid"):
         export_genre_midi("trap", 140, str(tmp_path / "new.midi"), "A")
     assert not list(tmp_path.iterdir())
+
+
+def test_full_section_form_changes_backing_without_moving_explicit_lead(tmp_path):
+    from fl_studio_mcp.tools.genre_midi import EDMSection
+    from fl_studio_mcp.tools.harmony import LeadNote
+
+    path = tmp_path / "song.mid"
+    form = [
+        EDMSection("intro", 8, "Cold Open"), EDMSection("groove", 8),
+        EDMSection("breakdown", 8, "Afterimage"),
+        EDMSection("build", 8), EDMSection("drop", 16),
+        EDMSection("breakdown", 8), EDMSection("outro", 8, mute_roles=("texture",)),
+    ]
+    out = export_genre_midi(
+        "deep house", 128, str(path), "A", bars=64, sections=form,
+        melody=[LeadNote(65.125, 1.75, 76), LeadNote(128.5, 1, 81, 104)],
+    )
+    midi = mido.MidiFile(path)
+    markers = [(tick // BAR + 1, m.text) for tick, m in zip(
+        accumulate(m.time for m in midi.tracks[0]), midi.tracks[0], strict=True,
+    ) if m.type == "marker"]
+    assert markers == [(1, "Cold Open"), (9, "Groove"), (17, "Afterimage"), (25, "Build"),
+                       (33, "Drop"), (49, "Breakdown"), (57, "Outro")]
+    assert out["seconds"] == pytest.approx(120, abs=.001)
+    assert all(sum(m.time for m in track) == 64 * BAR for track in midi.tracks)
+    drums, bass, harmony, texture, lead = [read_notes(track) for track in midi.tracks[1:]]
+    assert not [n for n in drums if 16 * BAR <= n[0] < 24 * BAR]
+    assert not [n for n in bass if 16 * BAR <= n[0] < 32 * BAR]
+    assert not [n for n in texture if n[0] >= 56 * BAR]
+    assert [n for n in harmony if 16 * BAR <= n[0] < 24 * BAR]
+    assert [n for n in drums if 24 * BAR <= n[0] < 32 * BAR and n[2] == 38]
+    assert not [n for n in drums if 32 * BAR - BAR // 8 <= n[0] < 32 * BAR]
+    assert any(n[2] == 36 and n[0] == 32 * BAR for n in drums)
+    assert [(n[0], n[2]) for n in lead] == [(31260, 76), (61680, 81)]
+
+
+@pytest.mark.parametrize("type_of_error", ["unknown", "total", "role", "label"])
+def test_invalid_form_creates_no_file(tmp_path, type_of_error):
+    from fl_studio_mcp.tools.genre_midi import EDMSection
+
+    sections = [EDMSection("intro", 4), EDMSection("drop", 4)]
+    sections[1] = {
+        "unknown": EDMSection("chorus", 4),
+        "total": EDMSection("drop", 3),
+        "role": EDMSection("drop", 4, mute_roles=("lead",)),
+        "label": EDMSection("drop", 4, "Drop\nAgain"),
+    }[type_of_error]
+    path = tmp_path / "rejected.mid"
+    with pytest.raises(ValueError):
+        export_genre_midi("deep house", 128, str(path), "A", bars=8, sections=sections)
+    assert not path.exists()
