@@ -31,3 +31,27 @@ Native Mac smoke: a synthetic 24-bit stereo extensible WAV replaced one existing
 channel's source in a disposable FLP. FL Studio opened it, saved a separate copy,
 and reopened that copy. The replacement sample link, bar 82 and all six clip
 placements survived the resave. Audio playback wasn't evaluated in that smoke.
+
+## Qualification gate for a neutral clip
+
+`fl_verify_neutral_clip_render` checks an isolated, unprocessed bounce against
+the source WAV at the expected time. It searches only within a small declared
+offset window, checks the whole waveform after allowing one positive constant
+gain, and reports extra signal outside the placed region. A matching file link,
+length, or energy onset alone cannot pass a mistuned or time-stretched clip.
+This test intentionally fails on clips with processing, mixed-in audio,
+substantial gain changes, mismatched sample rates, or channel changes.
+
+A separate native test for *new* Audio Clip insertion remains unqualified:
+both a local scratch donor and its replacement rendered at the expected
+position but failed the full audio comparison. Correct placement is not proof
+of neutral playback. Do not use an unverified source channel as a neutral
+template. Existing saved-source relink is separate.
+
+FL's default declick can have a short, quiet tail. The verifier allows a
+bounded tail only when explicitly requested. With a 12 ms allowance, a
+hand-placed native donor and a generated two-second clip at bar 2 both
+matched all 88,200 in-clip stereo frames at unity gain in FL 26.1.7.5421.
+The earlier bootstrapped donor and its replacement still failed the same
+test. This distinguishes a safe starting layout from one that merely
+opens and shows the right clip positions.

@@ -284,14 +284,15 @@ def check_stem_reconstruction(reference: str, stems: list[str]) -> dict:
 
 def register_remix_tools(mcp):
     from fl_studio_mcp.tools.bass_evidence import bass_window_evidence
+    from fl_studio_mcp.tools.clip_fidelity import verify_neutral_clip_render
     from fl_studio_mcp.tools.stem_audition import audition_stem_replacement, score_stem_isolation
-
     from fl_studio_mcp.tools.stem_notes import (
         draft_stem_notes,
         export_reviewed_stem_midi,
         list_stem_note_candidates,
     )
 
+    mcp.tool(name="fl_verify_neutral_clip_render")(verify_neutral_clip_render)
     mcp.tool(name="fl_bass_window_evidence")(bass_window_evidence)
     mcp.tool(name="fl_draft_stem_notes")(draft_stem_notes)
     mcp.tool(name="fl_export_reviewed_stem_midi")(export_reviewed_stem_midi)

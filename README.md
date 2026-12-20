@@ -34,7 +34,9 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 
 ## Not yet qualified
 
-- Automatic insertion of a new Audio Clip with preserved pitch and timing.
+- Automatic insertion of a new Audio Clip with preserved pitch and timing. The
+  [neutral-render verifier](docs/saved-audio-relink.md#qualification-gate-for-a-neutral-clip)
+  rejects a matching-length bounce if its waveform changes.
 - Stem-isolation performance across real releases. The current model comparison uses
   one original controlled fixture, not a cross-genre verdict.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
