@@ -10,6 +10,14 @@ from pathlib import Path
 import mido
 
 from fl_studio_mcp.tools.genre_blend import PROFILES, plan_genre_blend
+from fl_studio_mcp.tools.harmony import (
+    ChordBar,
+    LeadNote,
+    chord_pitches,
+    closest_voicing,
+    melody_events,
+    validate_progression,
+)
 
 PPQ = 480
 STEP = PPQ // 4
@@ -49,13 +57,19 @@ SWELL = {"trouse", "progressive-trance", "classic-trance", "progressive-melodic-
 BREAK = {"big-room", "hardstyle", "classic-trance", "melodic-dubstep", "dubstep-brostep"}
 
 
-def _score(plan: dict, root: int, mode: str, bars: int) -> list[list[tuple[int, ...]]]:
+def _score(
+    plan: dict, root: int, mode: str, bars: int,
+    progression: list[ChordBar] | None, voice_leading: bool,
+) -> list[list[tuple[int, ...]]]:
     roles = {role: data["profile"] for role, data in plan["roles"].items()}
     scale = (0, 2, 3, 5, 7, 8, 10) if mode == "minor" else (0, 2, 4, 5, 7, 9, 11)
     cycle = (0, 5, 2, 6) if mode == "minor" else (0, 4, 5, 3)
     tracks: list[list[tuple[int, ...]]] = [[] for _ in ROLES]
+    previous: tuple[int, ...] | None = None
     for bar in range(bars):
-        degree = cycle[bar % 4]
+        chord = progression[bar % len(progression)] if progression else None
+        degree = chord.degree - 1 if chord else cycle[bar % 4]
+        bass_degree = chord.bass_degree - 1 if chord and chord.bass_degree else degree
         rest = roles["arrangement"] in BREAK and bar == bars // 2 - 1
         fill = bar % 4 == 3 and not rest
 
@@ -84,18 +98,26 @@ def _score(plan: dict, root: int, mode: str, bars: int) -> list[list[tuple[int, 
             if bass != "hardstyle":
                 steps, gate, jump = BASS[BASS_STYLE.get(bass, "offbeat")]
                 for index, step in enumerate(steps):
-                    note(1, step, gate * .85, 36 + root + scale[degree] + (index % 2) * jump, 89)
+                    pitch = 36 + root + scale[bass_degree] + (index % 2) * jump
+                    note(1, step, gate * .85, pitch, 89)
 
         def chord_tone(offset: int) -> int:
             index = degree + offset
             return 60 + root + scale[index % 7] + 12 * (index // 7)
 
         harmony = HARMONY_STYLE.get(roles["harmony"], "sustain")
+        shape = chord_pitches(root, scale, chord or ChordBar(degree + 1), harmony)
+        if voice_leading:
+            shape = closest_voicing(shape, previous)
+            previous = shape
         if harmony == "arp":
+            pitches = (
+                (*shape, shape[0] + 12) if chord or voice_leading
+                else tuple(chord_tone(i) for i in (0, 2, 4, 7))
+            )
             for step in range(0, 16, 2):
-                note(2, step, 1.15, chord_tone((0, 2, 4, 7)[step // 2 % 4]), 80)
+                note(2, step, 1.15, pitches[step // 2 % len(pitches)], 80)
         else:
-            offsets = (0, 2, 4, 6) if harmony == "sevenths" else (0, 2, 4)
             timing = {
                 "sevenths": ((2, 4), (10, 3)),
                 "stabs": ((2, 1), (7, 1), (10, 1)),
@@ -104,19 +126,22 @@ def _score(plan: dict, root: int, mode: str, bars: int) -> list[list[tuple[int, 
                 "sustain": ((0, 14),),
             }[harmony]
             for step, gate in timing:
-                for voice in offsets:
-                    note(2, step, gate, chord_tone(voice), 77)
-                if harmony == "lifted":
+                for pitch in shape:
+                    note(2, step, gate, pitch, 77)
+                if harmony == "lifted" and chord is None and not voice_leading:
                     note(2, step, gate, chord_tone(9), 82)
 
         texture = roles["texture"]
+        high, middle = (shape[-1] + 12, shape[1] + 12) if chord else (
+            chord_tone(11), chord_tone(9)
+        )
         if texture in SWELL:
-            note(3, 4, 11, chord_tone(11), 59)
+            note(3, 4, 11, high, 59)
         elif texture in {"tropical-house", "disco-house", "future-house"}:
-            for step, voice in ((5, 11), (12, 9)):
-                note(3, step, 1.2, chord_tone(voice), 67)
+            for step, pitch in ((5, high), (12, middle)):
+                note(3, step, 1.2, pitch, 67)
         elif bar % 2 == 1:
-            note(3, 13, 1.5, chord_tone(11), 60)
+            note(3, 13, 1.5, high, 60)
     return tracks
 
 
@@ -129,6 +154,9 @@ def export_genre_midi(
     bars: int = 8,
     secondary: list[str] | None = None,
     role_sources: dict[str, str] | None = None,
+    progression: list[ChordBar] | None = None,
+    voice_leading: bool = False,
+    melody: list[LeadNote] | None = None,
 ) -> dict:
     """Export an original MIDI sketch into a new .mid; never changes a live project.
 
@@ -139,6 +167,8 @@ def export_genre_midi(
     name = FLATS.get(name, name)
     if name not in ROOTS or mode not in ("minor", "major") or bars not in (4, 8, 16):
         raise ValueError("Choose a note-name tonic, major or minor, and 4, 8 or 16 bars")
+    validate_progression(bars, progression)
+    lead = melody_events(melody, PPQ, bars * BAR) if melody is not None else None
     plan = plan_genre_blend(anchor, project_bpm, secondary, role_sources)
     if plan["grid"] is None:
         raise ValueError("Assign drums from a named rhythmic profile before exporting")
@@ -154,11 +184,15 @@ def export_genre_midi(
     conductor.append(mido.MetaMessage("time_signature", numerator=4, denominator=4))
     terminal = bars * BAR
     conductor.append(mido.MetaMessage("end_of_track", time=terminal))
-    scores = _score(plan, ROOTS.index(name), mode, bars)
+    scores = _score(plan, ROOTS.index(name), mode, bars, progression, voice_leading)
+    roles, channels = ROLES, CHANNELS
+    if lead is not None:
+        scores.append(lead)
+        roles, channels = (*ROLES, "lead"), (*CHANNELS, 3)
     receipts = {}
-    for role, channel, notes in zip(ROLES, CHANNELS, scores):
-        style = plan["roles"][role]["profile"]
-        track_name = f"{role.title()} - {PROFILES[style].label}"
+    for role, channel, notes in zip(roles, channels, scores):
+        style = plan["roles"][role]["profile"] if role != "lead" else None
+        track_name = f"{role.title()} - {PROFILES[style].label}" if style else "Lead Melody"
         track = file.add_track(track_name)
         events = []
         for start, end, pitch, velocity in notes:
@@ -177,7 +211,9 @@ def export_genre_midi(
     payload = io.BytesIO()
     file.save(file=payload)
     checked = mido.MidiFile(file=io.BytesIO(payload.getvalue()))
-    if len(checked.tracks) != 5 or any(sum(m.time for m in t) != terminal for t in checked.tracks):
+    if len(checked.tracks) != len(roles) + 1 or any(
+        sum(m.time for m in t) != terminal for t in checked.tracks
+    ):
         raise RuntimeError("MIDI readback failed")
     with tempfile.TemporaryDirectory(prefix=".genre-midi-", dir=path.parent) as staging:
         temp = Path(staging) / "sketch.mid"
@@ -190,5 +226,7 @@ def export_genre_midi(
         "path": str(path), "bars": bars, "bpm": project_bpm,
         "key": f"{name} {mode}", "seconds": checked.length,
         "tracks": receipts, "warnings": warnings,
+        "progression": [vars(chord) for chord in progression] if progression else None,
+        "voice_leading": voice_leading,
         "import": "Use File > Import > MIDI in a new FL project; create one channel per track.",
     }
