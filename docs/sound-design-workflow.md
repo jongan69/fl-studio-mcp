@@ -18,9 +18,10 @@ preset names, or the full production of a track.
 `fl_preview_sound_chain` takes a local texture, a local impulse response, a start
 time and a short excerpt. Carrier pitch and the wet blend are the only creative
 controls in this first tool. It creates three equal-length float WAVs with the
-same source, gain staging and padded tail: dry, ring modulation, and convolution
+same source, input headroom and padded tail: dry, ring modulation, and convolution
 blend. It keeps a recipe with input/output digests and peak/loudness measurements.
-No files or DAW settings are overwritten. Supply audio and impulse responses
+When loudness is measurable, the receipt suggests attenuation-only audition gains;
+it does not bake gains into the previews. No files or DAW settings are overwritten. Supply audio and impulse responses
 you have permission to use. FFmpeg needs `aevalsrc`, `amultiply` and `afir`.
 
 To compare ideas, hold source and duration fixed. For example, try 110 vs 165 Hz

@@ -17,6 +17,7 @@ def test_sound_lab_effects_are_distinct_and_reproducible(tmp_path):
     out = tmp_path / "audition"
     result = preview_sound_chain(str(source), str(impulse), str(out), seconds=0.5)
     assert result["frames"] == 28800
+    assert all(s["audition_gain_db"] <= 0 for s in result["stages"])
     assert len({s["sha256"] for s in result["stages"]}) == 3
     roots = [out / x["file"] for x in result["stages"]]
     assert all(x.is_file() for x in roots)

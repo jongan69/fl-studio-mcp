@@ -104,6 +104,17 @@ def preview_sound_chain(
                 )
             for name in names:
                 (stage / name).rename(destination / name)
+        levels = [row["integrated_lufs"] for row in outputs]
+        match_target = None
+        if all(level is not None for level in levels):
+            # Leave the renders unchanged. Suggest attenuation-only gains to match
+            # the quietest measured stage and still keep every stage below -1 dBTP.
+            match_target = min(
+                min(levels),
+                min(row["integrated_lufs"] - row["true_peak_dbtp"] - 1 for row in outputs),
+            )
+            for row in outputs:
+                row["audition_gain_db"] = round(match_target - row["integrated_lufs"], 2)
         receipt = {
             "source_sha256": dry["sha256"],
             "impulse_sha256": impulse["sha256"],
@@ -114,6 +125,7 @@ def preview_sound_chain(
             "sample_rate": rate,
             "frames": frames,
             "stages": outputs,
+            "audition_target_lufs": match_target,
             "limits": "Offline sketches. Compare at matched levels; no live FL edit.",
         }
         with (destination / "sound-chain.json").open("x") as out:
