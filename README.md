@@ -17,6 +17,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Shape a groove | Controls existing FL patterns and channels. Guarded first-bar drum edits preview, bind to the current project, read back and refuse stale steps. |
 | Back up an edit | Copies a saved FLP without overwriting it. It does not capture unsaved changes, plugin binaries or external media. |
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
+| Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
 | Try sound-design variations | Renders equal-length dry, ring-mod and convolution-blend WAVs with stage and audition-gain receipts. This is offline, not an editable FL plugin chain. |
 
