@@ -63,3 +63,33 @@ remained at 1.0. Saving and reopening preserved both; the earlier preview was
 rejected. If readback differs or the project changes, inspect before trying
 again. The tool does not overwrite an unexpected third value during recovery.
 Dynamic layouts above ten slots have unit coverage only, not native proof.
+
+
+### Preloaded convolution return
+
+Load [Fruity Convolver](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Fruity%20Convolver.htm)
+in an empty scratch insert via FL's picker. Keep the source's direct Master path
+intact. Preview the exact exposed Dry level and Wet level separately from the
+mixer slot blend. Set Convolver's dry control to 0 and audition at conservative
+wet gain. Create a guarded parallel send, save, and render the source, return
+and Master separately with Master effects disabled. `fl_verify_parallel_return`
+compares those aligned 44.1 kHz PCM16 files with a separate dry-only bounce.
+It rejects changed dry samples, clipping, an absent wet tail, and a Master that
+does not match the two audible stems. This check is meant for controlled
+scratch sessions, not mixes with other buses or Master processing.
+
+On macOS FL Studio 26.1.7, a preloaded Fruity Convolver with its default
+impulse was configured by the guarded MCP methods: Dry level 0, Wet level
+0.72 (the plugin read −16.9 dB), mixer-slot blend 1, and parallel send 0.28.
+The first 88,200 of the dry split matched the dry-only bounce sample for
+sample. After frame 90,000 the dry split was zero and the wet tail peaked at
+−18.90 dBFS. The Master peaked at −7.81 dBFS and differed from the dry plus
+wet sum by at most one PCM16 step. Reopen preserved the Dry/Wet values, send
+level, and both 0.8 direct Master levels. An initial 100% Wet-level test
+clipped despite the send being below unity, so normalized knob values are not
+a substitute for metering.
+
+This does not qualify loading custom impulses or two-audio-input ring
+modulation. On the same fixture the stock Frequency Shifter used its
+internal 200 Hz oscillator and produced 500 and 900 Hz from a 700 Hz input;
+the desired external 1100 Hz input would instead give 400 and 1800 Hz.

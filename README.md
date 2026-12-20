@@ -29,6 +29,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Compare a replacement in context | Creates original, removal-only and replacement versions from aligned WAVs; reports attenuation-only loudness matching for A/B. Does not infer that the replacement plays the right notes. |
 | Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. FL MIDI import and a scratch render were verified manually. |
 | Route a parallel FX return | [Preview a native mixer send](docs/native-api-qualification.md#parallel-send-control) with exact level and unchanged direct Master paths. Save/reopen and split-track signal verified on Mac. |
+| Verify a native convolution return | [Preloaded Fruity Convolver](docs/native-api-qualification.md#preloaded-convolution-return) and a guarded parallel send; native splits prove unchanged dry, isolated tail, and a summed master. |
 | Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
 | Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
 | Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
@@ -42,8 +43,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
   authored EDM fixtures, not real-release or genre-wide performance.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
-- Loading and programming arbitrary plugins, full native ring-mod and convolution
-  chains, and writing persistent Playlist automation clips.
+- Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
+  loading, and writing persistent Playlist automation clips.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
 
