@@ -285,6 +285,7 @@ def check_stem_reconstruction(reference: str, stems: list[str]) -> dict:
 def register_remix_tools(mcp):
     from fl_studio_mcp.tools.bass_evidence import bass_window_evidence
     from fl_studio_mcp.tools.clip_fidelity import verify_neutral_clip_render
+    from fl_studio_mcp.tools.parallel_return import verify_parallel_return
     from fl_studio_mcp.tools.stem_audition import audition_stem_replacement, score_stem_isolation
     from fl_studio_mcp.tools.stem_notes import (
         draft_stem_notes,
@@ -299,6 +300,7 @@ def register_remix_tools(mcp):
     mcp.tool(name="fl_list_stem_note_candidates")(list_stem_note_candidates)
     mcp.tool(name="fl_audition_stem_replacement")(audition_stem_replacement)
     mcp.tool(name="fl_score_stem_isolation")(score_stem_isolation)
+    mcp.tool(name="fl_verify_parallel_return")(verify_parallel_return)
     mcp.tool(name="fl_checkpoint_project")(checkpoint)
     mcp.tool(name="fl_prepare_stem_kit")(prepare_stem_kit)
     mcp.tool(name="fl_compare_mix_reference")(compare_reference)
