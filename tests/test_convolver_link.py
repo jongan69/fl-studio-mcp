@@ -66,3 +66,24 @@ def test_preview_is_invalidated_when_the_impulse_changes(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="stale"):
         c.relink_saved_convolver_impulse(str(src), str(ir), str(dest), p["preview_sha256"])
     assert not dest.exists()
+
+
+def test_relative_impulse_must_be_a_real_sibling(tmp_path, monkeypatch):
+    src = fixture(tmp_path, monkeypatch)
+    ir = owned_wav(tmp_path / "room.wav")
+    p = c.relink_saved_convolver_impulse(str(src), str(ir), sibling_relative=True)
+    out = tmp_path / "portable.flp"
+    result = c.relink_saved_convolver_impulse(
+        str(src), str(ir), str(out), p["preview_sha256"], sibling_relative=True,
+    )
+    assert result["new_impulse"] == "room.wav"
+    assert c._slot(out.read_bytes())[3] == b"room.wav"
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    external = owned_wav(other / "remote.wav")
+    with pytest.raises(ValueError, match="sibling"):
+        c.relink_saved_convolver_impulse(str(src), str(external), sibling_relative=True)
+    linked = tmp_path / "alias.wav"
+    linked.symlink_to(ir)
+    with pytest.raises(ValueError, match="sibling"):
+        c.relink_saved_convolver_impulse(str(src), str(linked), sibling_relative=True)

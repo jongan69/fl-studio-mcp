@@ -227,5 +227,14 @@ IR also produced exactly the same wet audio as its shorter-path case.
 Only verified all-zero export padding after the probe was removed for the
 aligned A/B. The MCP output for the longer path matched the native-tested
 candidate byte for byte. New presets and plugin states, different FL
-versions, portable IR links, and an end-to-end musical host chain remain
+versions and an end-to-end musical host chain remain
 separate qualifications.
+
+For a project package that already contains the IR as a real sibling WAV, set
+`sibling_relative=true` to store only its basename. Parent paths, symlinks and
+macro references are not accepted in this mode. Combine it with relative Audio
+Clip WAVs in the same folder, then check an actual relocated native render.
+The clean-room test opened the package from a different volume and folder
+than its source. The dry and wet splits, silent control, and Master all matched
+the original 88,430 stereo frames sample for sample. This verifies that
+scratch package without claiming that arbitrary VST assets travel with FLPs.
