@@ -31,6 +31,7 @@ from fl_studio_mcp.tools import (
     register_transport_tools,
 )
 from fl_studio_mcp.tools.audio import register_audio_tools
+from fl_studio_mcp.tools.genre_blend import register_genre_tools
 from fl_studio_mcp.tools.native_export import export_saved_scratch
 from fl_studio_mcp.tools.playlist import inspect_saved_playlist, move_audio_clip, relink_audio_clip
 from fl_studio_mcp.tools.remix import register_remix_tools
@@ -227,6 +228,7 @@ def fl_guarded_drum_grid(
 
 
 register_audio_tools(mcp)
+register_genre_tools(mcp)
 register_remix_tools(mcp)
 mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)
