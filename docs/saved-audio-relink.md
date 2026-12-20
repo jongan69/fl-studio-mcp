@@ -55,3 +55,30 @@ matched all 88,200 in-clip stereo frames at unity gain in FL 26.1.7.5421.
 The earlier bootstrapped donor and its replacement still failed the same
 test. This distinguishes a safe starting layout from one that merely
 opens and shows the right clip positions.
+
+## Insert a new clip in a compatible saved copy
+
+`fl_insert_saved_audio_clip` adds one new Audio Clip channel and Playlist item
+at a whole bar, without opening or changing the original FLP. This is a
+separate, narrowly qualified operation on saved FL Studio 26.1.7.5421 fixed
+4/4 projects, not live insertion or a general project builder.
+
+1. In FL, create a scratch donor at the same tempo and PPQ. Add one native
+   Audio Clip to the Master route, load an ordinary PCM WAV, and place the full
+   unedited sample at bar one. Render the donor alone, at its source sample
+   rate/channel geometry. Use the local donor FLP and its verified neutral WAV
+   bounce, not a dynamically generated clone.
+2. Provide an incoming PCM WAV with the same sample rate, length in frames,
+   bit depth, channel count, and layout as the donor WAV. The tool verifies the
+   donor bounce and previews the exact project, source, track, bar and linked
+   input. Rerun with the preview digest and a new sibling FLP to apply.
+3. Reopen the sibling in FL and render to qualify its sound. The receipt's
+   `native_reopen_verified` remains false for newly produced copies until
+   separately checked. An on-disk parse is not a native render receipt.
+
+Verified with a hand-created local donor and unprocessed stereo source:
+blank original preserved, new clip at bar 2, correct link after native resave,
+and all 88,200 in-clip rendered frames matched the incoming WAV exactly.
+The earlier bootstrapped donor is rejected. Unsupported layout, existing
+automation, overlaps, tempo mismatch or stale inputs are held. No native
+donor, project, proprietary channel defaults or audio files are bundled.

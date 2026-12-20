@@ -21,6 +21,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Shape a groove | Controls existing FL patterns and channels. Guarded first-bar drum edits preview, bind to the current project, read back and refuse stale steps. |
 | Back up an edit | Copies a saved FLP without overwriting it. It does not capture unsaved changes, plugin binaries or external media. |
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
+| Insert one new clip in a saved copy | [Matching local donor workflow](docs/saved-audio-relink.md#insert-a-new-clip-in-a-compatible-saved-copy), verified by native resave and waveform. Limited to compatible saved projects and exact matching PCM geometry. |
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
 | Separate local audio | [Optional Spleeter and Hybrid Demucs](docs/local-stem-separation.md) extract four stems locally. A ground-truth scoring tool compares isolation, not just reconstruction. Selected roles still need listening checks. |
@@ -34,9 +35,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 
 ## Not yet qualified
 
-- Automatic insertion of a new Audio Clip with preserved pitch and timing. The
-  [neutral-render verifier](docs/saved-audio-relink.md#qualification-gate-for-a-neutral-clip)
-  rejects a matching-length bounce if its waveform changes.
+- Automatic live Audio Clip insertion, importing multiple arbitrary clips, and
+  insertion when a neutral donor of the exact source geometry is unavailable.
 - Stem-isolation performance across real releases. The current model comparison uses
   one original controlled fixture, not a cross-genre verdict.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
