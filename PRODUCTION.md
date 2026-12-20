@@ -52,6 +52,62 @@ is not used by the production validation. Queueing notes is not proof they exist
 inside the intended pattern/channel. Inspect focus and read back the actual score.
 Do not concurrently enqueue notes while the FL piano script is processing.
 
+## Remix workbench
+
+- **Preview guarded drum writes** with `fl_guarded_drum_grid`. Preview the exact
+  selected pattern and named channel, then apply using its current project-session
+  identifier and prior booleans. The controller refuses stale projects or mismatched
+  steps, rereads the result from FL, and attempts a verified rollback on an edit
+  error. Scope is only the first 16 steps; it never calls Save or moves clips.
+- **Checkpoint a saved song** with `fl_checkpoint_project`. Supply a new .flp
+  path; an optional expected digest prevents restoring the wrong revision. To
+  restore, copy the checkpoint back out under another new filename. The file
+  copy does not collect samples, plugin binaries, or unsaved UI edits. Put
+  checkpoints beside the source when relative sample paths matter.
+- **Prepare a Playlist kit** with `fl_prepare_stem_kit`: supply isolated WAV
+  stems, measured source/target BPM, a shared source downbeat in seconds,
+  and the destination bar. It returns individually editable 24-bit WAVs of
+  identical frame count and a `playlist-plan.json` assigning one track per
+  stem. Import each file at that bar in FL; the tool does not move the Playlist.
+  Unheard tempo matching and measured equal lengths do not prove alignment.
+- **Check the original split** with `fl_check_stem_reconstruction`: supply a
+  PCM reference and 2–8 time-aligned PCM stems. A null test measures how much
+  remains after subtracting the unnormalized stem sum. A close sum can still
+  contain bleed or artifacts. Run on the original split, before creative
+  stretching, effects, or mix changes.
+- **Compare bounces** with `fl_compare_mix_reference`. It returns integrated
+  loudness, true peak and loudness-range differences without altering either
+  file. Use comparable sections and audition them at matched levels.
+
+- **Experimental macOS scratch WAV export** with `fl_export_saved_scratch_wav`.
+  It requires a saved disposable project, interactive FL closed, an explicitly
+  confirmed scratch run, a new output on a hard-link-capable filesystem, and an
+  expected duration including tails. It invokes FL on a sibling copy and only
+  publishes a WAV after decode and duration checks. Automated tests use simulated
+  native process output with real WAV/QC. It is not yet qualified on a native
+  render on this Mac. Use manual FL export for paid/project-critical output.
+
+### macOS with FL user data on another drive
+
+1. Use `python scripts/install_production.py --settings "/path/to/FL Studio/Settings"`
+   against the same Settings folder that FL has configured. The installed
+   script embeds its actual controller directory. Leave removable storage
+   mounted while using the bridge.
+2. Set the MCP process environment `FL_MCP_HARDWARE_DIR` to that folder's
+   `Hardware/FLStudioMCP` path, and `FL_MCP_MIDI_PORT` to your exact dedicated IAC
+   port. Do not use a stale launcher if you moved the checkout: use the local
+   venv Python with `-m fl_studio_mcp.server` and install the package from the
+   intended checkout (or set `PYTHONPATH` to its `src` directory).
+3. Pair `IAC Driver FLStudioMCP` with **FL Studio MCP Controller** in FL. On
+   FL Studio 2026 for macOS, with FL cleanly closed, run
+   `python scripts/pair_macos.py` to preview or add `--apply` to back up the
+   preferences and pair the existing input. It refuses other controllers
+   and leaves outputs alone. Reopen FL and confirm `fl_connection_status`,
+   then `fl_get_tempo`. An open MIDI port alone is not a connection.
+4. Restart/reopen the MCP client if it cached the old launcher. The MIDI bridge
+   check does not qualify writing piano-roll notes; verify that independently in
+   a scratch project with the target Piano Roll and installed script visible.
+
 ## Remaining work before unattended remix production
 
 These are real gaps, not completed features:
@@ -61,7 +117,7 @@ These are real gaps, not completed features:
 - Correlated piano transactions with target pattern/channel identity, rollback and
   native confirmation; existing script validation prevents malformed-queue clears
   but cannot guarantee recovery from an FL error mid-edit.
-- Full native session snapshot/save/reopen validation and native render orchestration.
+- Full native session snapshot/save/reopen and live qualification of the macOS scratch renderer.
 - Automated stem export with tails and routing compensation, premaster bypass state,
   null/reconstruction tests, mono cancellation and edit-click inspection.
 - Beat/downbeat confidence and variable-tempo maps; harmony/key analysis with

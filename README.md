@@ -539,3 +539,10 @@ Just a heads-up: this project doesn't have a proper test suite, CI, or review pr
 ## License
 
 MIT
+
+
+## Remix workbench
+
+See [the production guide](PRODUCTION.md#remix-workbench) for the safe
+stem-to-Playlist workflow and [the feature audit](docs/remix-capability-audit.md)
+for what is verified versus still missing.

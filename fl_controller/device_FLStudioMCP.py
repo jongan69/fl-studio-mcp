@@ -21,10 +21,12 @@ Communication flow:
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 # FL Studio API modules (available when running inside FL Studio)
 import channels
+import general
 import midi
 import mixer
 import plugins
@@ -60,13 +62,25 @@ RESPONSE_FILE = SCRIPT_DIR / "mcp_response.json"
 
 # MIDI trigger note
 TRIGGER_NOTE = 127
+PROJECT_SESSION = str(time.time_ns())
 
 
 def OnInit():
     """Called when the script is loaded."""
+    _advance_project_session()
     print("FL Studio MCP Controller initialized")
     print(f"Command file: {COMMAND_FILE}")
     print(f"Response file: {RESPONSE_FILE}")
+
+
+def _advance_project_session():
+    global PROJECT_SESSION
+    PROJECT_SESSION = str(time.time_ns())
+
+
+def OnProjectLoad(status):
+    """Invalidate mutation previews on any FL project load phase."""
+    _advance_project_session()
 
 
 def OnDeInit():
@@ -138,6 +152,8 @@ def write_response(response: dict):
 def dispatch_command(action: str, params: dict) -> dict:
     """Route command to appropriate handler and return result."""
 
+    if action == "channels.guardedGridEdit":
+        return guarded_grid_edit(params)
     if action == "patterns.list":
         return {"selected": patterns.patternNumber(), "patterns": [
             {"index": i, "name": patterns.getPatternName(i)}
@@ -695,6 +711,81 @@ def handle_channels_route_to_mixer(params: dict) -> dict:
 # =============================================================================
 # Step Sequencer Handlers
 # =============================================================================
+
+
+def guarded_grid_edit(params: dict) -> dict:
+    """Guard a bounded, first-bar drum edit from stale selection and lost replies."""
+    pattern = params["pattern"]
+    channel = params["channel"]
+    positions = params["positions"]
+    values = params["values"]
+    expected = params.get("expected_before")
+    dry_run = params.get("dry_run", True)
+    if (
+        type(pattern) is not int or pattern < 1
+        or type(channel) is not int or not 0 <= channel < channels.channelCount(True)
+        or not isinstance(positions, list) or not 1 <= len(positions) <= 16
+        or any(type(x) is not int or not 0 <= x < 16 for x in positions)
+        or len(set(positions)) != len(positions)
+        or not isinstance(values, list) or len(values) != len(positions)
+        or any(type(x) is not bool for x in values)
+        or type(dry_run) is not bool
+    ):
+        raise ValueError("Invalid first-bar grid edit")
+    target = (pattern, params["pattern_name"], channel, params["channel_name"])
+    if any(not isinstance(x, str) or not x for x in (target[1], target[3])):
+        raise ValueError("Supply exact nonempty pattern and channel names")
+
+    def validate_target():
+        if not general.safeToEdit() or transport.isPlaying() or transport.isRecording():
+            raise ValueError("Stop FL playback and recording before applying a grid edit")
+        if (
+            patterns.patternNumber() != pattern
+            or patterns.getPatternName(pattern) != target[1]
+            or channels.getChannelName(channel, True) != target[3]
+        ):
+            raise ValueError("Target changed; inspect the open project before applying")
+
+    def read_steps():
+        raw = [channels.getGridBit(channel, p, True) for p in positions]
+        if any(v not in (0, 1) for v in raw):
+            raise RuntimeError("FL returned an unreadable grid position")
+        return [bool(v) for v in raw]
+
+    validate_target()
+    before = read_steps()
+    receipt = {"pattern": pattern, "pattern_name": target[1], "channel": channel,
+               "channel_name": target[3], "positions": positions, "before": before, "planned": values,
+               "project_session": PROJECT_SESSION, "project_title": general.getProjectTitle()}
+    if dry_run:
+        return {**receipt, "status": "preview", "after": before}
+    if (
+        params.get("project_session") != PROJECT_SESSION
+        or not isinstance(expected, list) or any(type(x) is not bool for x in expected)
+        or expected != before
+    ):
+        raise ValueError("Grid changed or preview missing; no steps were written")
+    if before == values:
+        return {**receipt, "status": "verified_no_change", "after": before}
+    try:
+        for p, old, new in zip(positions, before, values):
+            if old != new:
+                channels.setGridBit(channel, p, int(new), True)
+        validate_target()
+        after = read_steps()
+        if after != values:
+            raise RuntimeError("Grid readback differs from plan")
+    except Exception:
+        try:
+            validate_target()
+            for p, old in zip(positions, before):
+                channels.setGridBit(channel, p, int(old), True)
+            restored = read_steps() == before
+        except Exception:
+            restored = False
+        return {**receipt, "error": "Edit failed; inspect FL before another write",
+                "status": "rollback_verified" if restored else "outcome_unknown"}
+    return {**receipt, "status": "verified", "after": after}
 
 
 def handle_channels_get_grid_bit(params: dict) -> dict:

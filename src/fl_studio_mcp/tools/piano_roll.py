@@ -14,6 +14,7 @@ Communication flow:
 from __future__ import annotations
 
 import json
+import os
 import platform
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +27,16 @@ if TYPE_CHECKING:
 
 def _get_fl_scripts_dir() -> Path:
     """Get the FL Studio Piano Roll scripts directory."""
+    if os.environ.get("FL_MCP_HARDWARE_DIR"):
+        from fl_studio_mcp.utils.midi_connection import _get_fl_hardware_dir
+
+        hardware = _get_fl_hardware_dir()
+        if hardware.name != "FLStudioMCP" or hardware.parent.name != "Hardware":
+            raise ValueError("Custom mailbox must be FL's Settings/Hardware/FLStudioMCP directory")
+        scripts = hardware.parents[1] / "Piano roll scripts"
+        if not (scripts / "ComposeWithLLM.pyscript").is_file():
+            raise ValueError("Install the piano script in the same FL Settings directory")
+        return scripts
     system = platform.system()
 
     if system in ("Darwin", "Windows"):
