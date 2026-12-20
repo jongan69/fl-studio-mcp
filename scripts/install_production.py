@@ -1,5 +1,6 @@
 """Install this checkout's FL scripts with timestamped backups. No UI automation."""
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -7,9 +8,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def install():
+def installed_bytes(source, destination):
+    raw = source.read_bytes()
+    if source.name != "device_FLStudioMCP.py":
+        return raw
+    needle = b"SCRIPT_DIR = _get_script_dir()"
+    if raw.count(needle) != 1:
+        raise ValueError("Controller mailbox marker is missing or duplicated")
+    return raw.replace(
+        needle,
+        ("SCRIPT_DIR = Path(" + repr(str(destination.parent)) + ")").encode(),
+    )
+
+
+def install(settings=None):
     root = Path(__file__).resolve().parents[1]
-    settings = Path.home() / "Documents" / "Image-Line" / "FL Studio" / "Settings"
+    if settings is None:
+        settings = Path.home() / "Documents" / "Image-Line" / "FL Studio" / "Settings"
+    else:
+        settings = settings.expanduser().resolve(strict=True)
+        if not settings.is_dir() or settings.name != "Settings":
+            raise ValueError("--settings must point to an existing FL Studio Settings directory")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     receipt = []
     for relative, destination in [
@@ -29,8 +48,9 @@ def install():
             old = settings / "MCP Backups" / stamp / destination.name
             old.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(destination, old)
-        shutil.copy2(source, destination)
-        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        data = installed_bytes(source, destination)
+        destination.write_bytes(data)
+        digest = hashlib.sha256(data).hexdigest()
         assert hashlib.sha256(destination.read_bytes()).hexdigest() == digest
         receipt.append(
             {"file": str(destination), "backup": str(old) if old else None, "sha256": digest}
@@ -48,4 +68,6 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--settings", type=Path, help="Existing custom FL Settings directory")
+    install(parser.parse_args().settings)

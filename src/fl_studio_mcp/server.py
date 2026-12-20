@@ -28,6 +28,8 @@ from fl_studio_mcp.tools import (
     register_transport_tools,
 )
 from fl_studio_mcp.tools.audio import register_audio_tools
+from fl_studio_mcp.tools.native_export import export_saved_scratch
+from fl_studio_mcp.tools.remix import register_remix_tools
 from fl_studio_mcp.utils.connection import get_connection, reset_connection
 
 # Create the MCP server
@@ -186,6 +188,8 @@ def fl_set_mixer_route(source: int, destination: int, enabled: bool = True) -> d
 
 
 register_audio_tools(mcp)
+register_remix_tools(mcp)
+mcp.tool(name="fl_export_saved_scratch_wav")(export_saved_scratch)
 
 # Register all tools
 register_transport_tools(mcp)

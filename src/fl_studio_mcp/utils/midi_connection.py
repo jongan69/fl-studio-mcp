@@ -26,6 +26,14 @@ from typing import Any
 
 def _get_fl_hardware_dir() -> Path:
     """Get the FL Studio Hardware scripts directory."""
+    override = os.environ.get("FL_MCP_HARDWARE_DIR")
+    if override:
+        directory = Path(override).expanduser()
+        if not directory.is_absolute() or not directory.is_dir():
+            raise ValueError("FL_MCP_HARDWARE_DIR must name an existing absolute controller folder")
+        if not (directory / "device_FLStudioMCP.py").is_file():
+            raise ValueError("No FLStudioMCP controller script in the configured folder")
+        return directory
     system = platform.system()
 
     if system in ("Darwin", "Windows"):
