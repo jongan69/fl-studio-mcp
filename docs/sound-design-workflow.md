@@ -154,3 +154,26 @@ same bus and length: both known steady tones, carrier muted, and modulator
 muted. It checks sidebands, bleed, and both nulls. It neither writes live routes
 nor initializes the native plug-in. The tone proof does not qualify arbitrary
 musical sources, a native convolution chain, or automated plug-in setup.
+
+### Native Playlist automation
+
+First create and bind a native Automation Clip inside FL Studio. For a mixer
+fader, move it and choose [Tools → Last tweaked → Create automation
+clip](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/menu_tools.htm).
+Verify the target in the Automation Editor's **Target links**. Save and identify
+the automation channel ID with `fl_inspect_saved_playlist`.
+`fl_set_saved_automation_end` previews one normalized endpoint change; supplying
+the preview hash and a new sibling `.flp` writes that change without modifying
+the source. The current guard is FL Studio 26.1.7.5421, fixed 4/4, one placement,
+one recognized existing link, and one untrimmed, ungrouped, zero-tension
+two-point envelope. This does not write new clips or route arbitrary targets,
+and normalized values are not dB.
+
+On the native Mac qualification, a flat Insert 2 fader envelope rendered with
+a steady 2,563 PCM16 peak. Changing only the final point to zero yielded
+peaks of 2,393, 1,606, 774, 310 and 52 across the two-second bar, while the
+sidechain-only Insert 3 stayed at 9,499. The project reopened and re-saved in
+FL Studio without losing the endpoint, binding events or clip coordinates.
+A separate toggle envelope displayed the new curve, but didn't mute the
+carrier in the tested offline render; don't generalize continuous fader
+qualification to all linked parameters.

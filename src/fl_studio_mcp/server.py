@@ -32,6 +32,7 @@ from fl_studio_mcp.tools import (
 )
 from fl_studio_mcp.tools.audio import register_audio_tools
 from fl_studio_mcp.tools.audio_insert import insert_saved_audio_clip, insert_saved_audio_clips
+from fl_studio_mcp.tools.automation import set_saved_automation_end
 from fl_studio_mcp.tools.note_transfer import verify_saved_note_transfer
 from fl_studio_mcp.tools.genre_blend import register_genre_tools
 from fl_studio_mcp.tools.native_export import export_saved_scratch
@@ -238,6 +239,7 @@ mcp.tool(name="fl_insert_saved_audio_clip")(insert_saved_audio_clip)
 mcp.tool(name="fl_insert_saved_audio_clips")(insert_saved_audio_clips)
 mcp.tool(name="fl_verify_saved_note_transfer")(verify_saved_note_transfer)
 mcp.tool(name="fl_verify_ring_mod_render")(verify_ring_mod_render)
+mcp.tool(name="fl_set_saved_automation_end")(set_saved_automation_end)
 mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_export_synth_voice")(export_synth_voice)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)

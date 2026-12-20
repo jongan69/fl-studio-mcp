@@ -129,6 +129,12 @@ def inspect_saved_playlist(project: str, offset: int = 0, limit: int = 64) -> di
         channel = channels.get(item, {})
         sample = channel.get(196, b"")
         audio = channel.get(21) == b"\x04"
+        if audio:
+            kind = "audio"
+        elif channel.get(21) == b"\x05":
+            kind = "automation"
+        else:
+            kind = "pattern" if item > _CHANNEL_LIMIT else "channel"
         page.append(
             {
                 "clip_index": index,
@@ -137,7 +143,7 @@ def inspect_saved_playlist(project: str, offset: int = 0, limit: int = 64) -> di
                 "start_bar": 1 + start / (ppq * 4),
                 "track": track,
                 "grouped": bool(group),
-                "kind": "audio" if audio else ("pattern" if item > _CHANNEL_LIMIT else "channel"),
+                "kind": kind,
                 "item_id": item - _CHANNEL_LIMIT if item > _CHANNEL_LIMIT else item,
                 "sample": sample.decode("utf-16le", errors="replace").rstrip("\0")
                 if audio

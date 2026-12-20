@@ -32,6 +32,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Verify a native convolution return | [Preloaded Fruity Convolver](docs/native-api-qualification.md#preloaded-convolution-return) and a guarded parallel send; native splits prove unchanged dry, isolated tail, and a summed master. |
 | Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
 | Verify a native same-note bass resynthesis | [Saved note-transfer check](docs/sound-design-workflow.md#verify-a-native-same-note-replacement) and split render proof for a centered sub and editable detuned saw pair. Instrument loading was manual. |
+| Edit an existing Playlist automation endpoint | [Writes one endpoint into a new saved FLP](docs/sound-design-workflow.md#native-playlist-automation) without changing its linked control. Verified with a native mixer-volume render. |
 | Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
 | Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
 | Try sound-design variations | Renders tunable subs/saws/wubs and equal-length dry, ring-mod and convolution WAVs. The offline sounds are samples, not native presets or automation. |
@@ -45,7 +46,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 - Automatic transcription of isolated parts into reliable editable notes. For now,
   review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
 - Loading and programming arbitrary plugins, external-audio ring-mod assignment, arbitrary convolution IR
-  loading, and writing persistent Playlist automation clips.
+  loading, and creating new persistent Playlist automation clips or assigning their links.
 - Pattern-per-section generation and automatic native patch assignment for whole songs.
 - End-to-end unattended native remixing and production export outside the
   documented scratch-project case.
