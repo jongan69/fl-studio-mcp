@@ -132,3 +132,25 @@ artifact-free separation or listening approval.
 
 [notedata]: https://pyflp.readthedocs.io/en/latest/_modules/pyflp/pattern.html
 [producer]: https://producerspace.com/license
+
+### Native external-audio ring modulation
+
+Under FL Studio 26.1.7.5421 on macOS, a 700 Hz Audio Clip on the Frequency
+Shifter's own insert and a 1,100 Hz Audio Clip on a second insert yielded
+400 and 1,800 Hz at equal levels on the wet output. Muting either Audio Clip
+produced digital silence on the wet output and Master. The result was not the
+plug-in's internal 200 Hz oscillator (which would give 500 and 900 Hz).
+
+In a scratch project, select **Ring Mod** in Frequency Shifter. Connect the
+modulating mixer track to the effect's track as a **sidechain** (no audible
+send), and remove its direct Master route to audition wet only. Right-click
+Frequency Shifter's **Sidechain** selector and select that mixer track. With
+only one eligible route in the test project, End then Return selected it.
+Set the plug-in fully wet and disable unrelated sends and master effects for the test.
+Do not treat a silent mixer route alone as evidence the plug-in has selected it.
+
+Use `fl_verify_ring_mod_render` with the three separate PCM bounces of the
+same bus and length: both known steady tones, carrier muted, and modulator
+muted. It checks sidebands, bleed, and both nulls. It neither writes live routes
+nor initializes the native plug-in. The tone proof does not qualify arbitrary
+musical sources, a native convolution chain, or automated plug-in setup.
