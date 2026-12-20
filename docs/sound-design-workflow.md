@@ -177,3 +177,35 @@ FL Studio without losing the endpoint, binding events or clip coordinates.
 A separate toggle envelope displayed the new curve, but didn't mute the
 carrier in the tested offline render; don't generalize continuous fader
 qualification to all linked parameters.
+
+### Use a real synth performance as the carrier
+
+`fl_preview_sound_chain` accepts an optional `carrier_wav` rendered from the
+same timeline start and with the same exact file length and sample rate as
+the texture. Use a separate aligned WAV with an evolving saw patch, chord,
+or pitch automation rather than a fixed frequency. Do not supply
+`carrier_hz` at the same time. The dry, ring-only and convolution-blend
+previews remain separate, and the receipt binds both the carrier and IR.
+
+A compact MCP proof used the isolated native 3x Osc saw from the Trance 005
+qualification and an original glitch texture. Changing only the three-tap
+IR produced two different FX bounces, with byte-identical dry and ring
+stages. Playback copies both measured −25.29 LUFS and −2.36 dBTP. The carrier
+was rendered in FL Studio; ring modulation and convolution in this comparison
+were offline DSP, not native plugin changes.
+
+### Fingerprint a custom impulse from split renders
+
+`fl_verify_custom_impulse_ab` checks a sparse authored impulse probe, dry
+and wet splits for A and B, and the two original sparse IRs. Use aligned
+44.1 kHz PCM16 files, zero or known integer host latency, no master effects,
+and two distinct sparse IRs. It checks the entire return waveform against
+the expected convolution, rejects a swapped IR (even if only the gain is
+different), and requires the dry splits to null within two PCM16 steps.
+This is a controlled receipt, not an analysis of an arbitrary musical IR.
+
+In the independent FFmpeg reference check, both matching fits measured
+84.235 dB, while both swapped fits measured 1.411 dB, and both dry splits
+nulled exactly. Passing this offline reference verifies the checker.
+Recording and qualifying the same proof from two saved/reopened Fruity
+Convolver settings remains separate.

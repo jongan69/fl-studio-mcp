@@ -45,3 +45,27 @@ def test_sound_lab_effects_are_distinct_and_reproducible(tmp_path):
     assert first_audible / 96000 == pytest.approx(0.05, abs=0.001)
     with pytest.raises(FileExistsError):
         preview_sound_chain(str(source), str(impulse), str(out), seconds=0.5)
+
+
+def test_external_carrier_uses_aligned_waveform_and_rejects_ambiguous_inputs(tmp_path):
+    source, carrier, impulse = [tmp_path / f"{n}.wav" for n in ("texture", "carrier", "ir")]
+    for path, hz, duration in [(source, 440, 1.0), (carrier, 180, 1.0)]:
+        run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i",
+                        f"sine=f={hz}:r=44100:d={duration}", str(path)])
+    with wave.open(str(impulse), "wb") as w:
+        w.setparams((1, 2, 44100, 0, "NONE", ""))
+        w.writeframes(struct.pack("<h", 16000) + bytes(8820 - 2))
+    out = tmp_path / "external"
+    r = preview_sound_chain(str(source), str(impulse), str(out),
+                            start_seconds=0.25, seconds=0.5, carrier_wav=str(carrier))
+    assert r["carrier_kind"] == "aligned_wav" and r["carrier_hz"] is None
+    assert r["carrier_sha256"] and r["frames"] == 28800
+    with pytest.raises(ValueError, match="not both"):
+        preview_sound_chain(str(source), str(impulse), str(tmp_path / "invalid"),
+                            carrier_hz=110, carrier_wav=str(carrier))
+    short = tmp_path / "short.wav"
+    run("ffmpeg", ["-v", "error", "-i", str(carrier), "-t", "0.5", str(short)])
+    with pytest.raises(ValueError, match="sample-aligned"):
+        preview_sound_chain(str(source), str(impulse), str(tmp_path / "invalid"),
+                            seconds=0.5, carrier_wav=str(short))
+    assert not (tmp_path / "invalid").exists()
