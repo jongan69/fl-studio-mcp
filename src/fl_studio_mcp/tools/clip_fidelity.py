@@ -54,6 +54,7 @@ def verify_neutral_clip_render(
     expected_start_seconds: float,
     timing_tolerance_ms: float = 2,
     minimum_snr_db: float = 30,
+    native_declick_tail_ms: float = 0,
 ) -> dict:
     """Qualify one isolated, unprocessed WAV in a saved FL project render.
 
@@ -65,8 +66,9 @@ def verify_neutral_clip_render(
         not 0 <= expected_start_seconds <= MAX_SURROUND
         or not 0 <= timing_tolerance_ms <= 10
         or not 18 <= minimum_snr_db <= 80
+        or not 0 <= native_declick_tail_ms <= 20
     ):
-        raise ValueError("Use a start of 0–15 seconds, tolerance 0–10 ms, and SNR 18–80 dB")
+        raise ValueError("Invalid start, timing tolerance, SNR or 0–20 ms declick tail")
     a, rate, n = _wave_info(source, MAX_LENGTH)
     b, rate_b, m = _wave_info(render, MAX_LENGTH + MAX_SURROUND + 5)
     channels = a["audio"]["channels"]
@@ -113,15 +115,19 @@ def verify_neutral_clip_render(
     fitted = gain**2 * x2
     residual = sum((y - gain * x) ** 2 for x, y in zip(src, cut, strict=True))
     ratio = 10 * math.log10(fitted / residual) if fitted > 0 and residual > 0 else None
+    tail_end = limit + round(native_declick_tail_ms * rate / 1000) * channels
+    declick_peak = max((abs(v) for v in memoryview(dst)[limit:tail_end]), default=0)
     outside_peak = max(
         max((abs(v) for v in memoryview(dst)[:begin]), default=0),
-        max((abs(v) for v in memoryview(dst)[limit:]), default=0),
+        max((abs(v) for v in memoryview(dst)[tail_end:]), default=0),
     )
     issues = []
     if gain <= 0 or not 0.05 <= gain <= 4:
         issues.append("Unexpected polarity, missing source, or out-of-range gain")
     if target_energy < 1e-9 or (residual > 0 and (ratio is None or ratio < minimum_snr_db)):
         issues.append("Rendered waveform differs beyond a single constant gain")
+    if declick_peak > 0.018:
+        issues.append("The allowed native declick tail is louder than -35 dBFS")
     if outside_peak > 0.002:
         issues.append("Signal is present outside the placed clip")
     return {
@@ -131,6 +137,7 @@ def verify_neutral_clip_render(
         "linear_gain": round(gain, 6), "gain_matched_snr_db": round(ratio, 3) if ratio else ratio,
         "sample_exact_up_to_gain": residual == 0 and gain > 0,
         "outside_peak_dbfs": round(20 * math.log10(outside_peak), 3) if outside_peak else None,
+        "declick_tail_peak_dbfs": round(20 * math.log10(declick_peak), 3) if declick_peak else None,
         "technical_pass": not issues, "issues": issues,
         "limits": "Verifies one isolated neutral render, not broader FL project compatibility.",
     }

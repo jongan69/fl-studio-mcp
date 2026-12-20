@@ -52,3 +52,17 @@ def test_peak_or_correct_duration_alone_do_not_qualify(tmp_path, mode):
     r = verify_neutral_clip_render(str(a), str(b), 4400 / RATE, timing_tolerance_ms=.1)
     assert not r["technical_pass"]
     assert r["issues"]
+
+
+def test_short_low_level_native_declick_tail_can_be_explicitly_allowed(tmp_path):
+    a, b = fixture(tmp_path, "neutral")
+    with wave.open(str(b), "rb") as f:
+        raw = f.readframes(f.getnframes())
+    samples = list(struct.unpack("<" + "h" * (len(raw) // 2), raw))
+    start = 4400 + int(.4 * RATE)
+    samples[start:start+200] = [200] * 200
+    wav(b, samples)
+    assert not verify_neutral_clip_render(str(a), str(b), 4400 / RATE)["technical_pass"]
+    assert verify_neutral_clip_render(
+        str(a), str(b), 4400 / RATE, native_declick_tail_ms=12,
+    )["technical_pass"]

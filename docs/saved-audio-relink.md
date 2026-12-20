@@ -47,3 +47,11 @@ both a local scratch donor and its replacement rendered at the expected
 position but failed the full audio comparison. Correct placement is not proof
 of neutral playback. Do not use an unverified source channel as a neutral
 template. Existing saved-source relink is separate.
+
+FL's default declick can have a short, quiet tail. The verifier allows a
+bounded tail only when explicitly requested. With a 12 ms allowance, a
+hand-placed native donor and a generated two-second clip at bar 2 both
+matched all 88,200 in-clip stereo frames at unity gain in FL 26.1.7.5421.
+The earlier bootstrapped donor and its replacement still failed the same
+test. This distinguishes a safe starting layout from one that merely
+opens and shows the right clip positions.
