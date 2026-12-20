@@ -130,3 +130,16 @@ suggested 40 notes; 29 matched an original pitch and onset within 80 ms
 (29/32 recall, 29/40 precision under that rule). The subsequent MIDI proof used
 all 32 known, reviewed notes, not those raw guesses. This is a workflow
 verification, not reliable automatic bass, slide, or chord transcription.
+
+### Cross-check low-note octaves without inventing onsets
+
+For bass with clear intended boundaries, pass candidate windows to
+`fl_bass_window_evidence`. It compares the periodic pitch in two interior
+sections of the chosen audio channel. Stable agreement provides a second
+opinion on pitch and cents; disagreement, slides, silence and weak periodicity
+may yield unknown. It does not detect starts, create MIDI, or establish every
+octave in polyphonic or heavily processed material.
+
+On the same 32-note bass fixture, all 32 pitches matched when given the
+known original windows. That result is **conditional on timing already being
+known**, not an improvement in automatic onset recall.
