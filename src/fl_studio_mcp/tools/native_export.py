@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from threading import Lock
@@ -34,15 +35,62 @@ def _check_not_running() -> None:
         raise RuntimeError("Quit interactive FL Studio before using the offline export tool")
 
 
+def _completed_riff_stamp(path: Path) -> tuple[int, int] | None:
+    """Accept a closed, nonempty RIFF header only; decoding comes after render."""
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size < 44:
+            return None
+        with path.open("rb") as handle:
+            header = handle.read(12)
+        if (
+            len(header) != 12
+            or header[:4] != b"RIFF"
+            or header[8:] != b"WAVE"
+            or int.from_bytes(header[4:8], "little") != info.st_size - 8
+        ):
+            return None
+        return info.st_size, info.st_mtime_ns
+    except OSError:
+        return None
+
+
 def _render(executable: Path, scratch: Path, timeout_seconds: int) -> None:
-    subprocess.run(
-        [str(executable), "-R", "-Ewav", str(scratch)],
+    args = [str(executable), "-R", "-Ewav", str(scratch)]
+    process = subprocess.Popen(
+        args,
         cwd=scratch.parent,
-        check=True,
-        timeout=timeout_seconds,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    deadline = time.monotonic() + timeout_seconds
+    observed, stable_since = None, 0.0
+    try:
+        while time.monotonic() < deadline:
+            code = process.poll()
+            if code is not None:
+                if code:
+                    raise subprocess.CalledProcessError(code, args)
+                return
+            # FL macOS may stay open with its own render UI after finalizing the WAV.
+            # Require the finalized header and a steady stamp before closing just
+            # this isolated process; the caller then fully decodes it and checks range.
+            stamp = _completed_riff_stamp(scratch.with_suffix(".wav"))
+            if stamp is not None and stamp == observed:
+                if time.monotonic() - stable_since >= 0.5:
+                    return
+            else:
+                observed, stable_since = stamp, time.monotonic()
+            time.sleep(0.1)
+        raise subprocess.TimeoutExpired(args, timeout_seconds)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3)
 
 
 def export_saved_scratch(
