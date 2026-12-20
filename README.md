@@ -9,7 +9,8 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 [Sound-design audition](docs/sound-design-workflow.md) ·
 [Capability audit and gaps](docs/remix-capability-audit.md) ·
 [Compact MCP setup](docs/compact-tools.md) ·
-[Genre and hybrid planning](docs/genre-role-blend.md)
+[Genre and hybrid planning](docs/genre-role-blend.md) ·
+[Native API qualification](docs/native-api-qualification.md)
 
 ## What works
 
@@ -21,13 +22,24 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Move audio on the Playlist | Previews a same-track move of an existing Audio Clip and writes a sibling FLP. FL Studio 26.1.7.5421, fixed 4/4, ungrouped clips only. Verified on a native Mac save/reopen. |
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
-| Separate local audio | [Optional four-stem adapter](docs/local-stem-separation.md), tested with a real CPU model on a synthetic input. Requires separately provisioned model files. |
-| Try sound-design variations | Renders equal-length dry, ring-mod and convolution-blend WAVs with stage and audition-gain receipts. This is offline, not an editable FL plugin chain. |
+| Separate local audio | [Optional Spleeter and Hybrid Demucs](docs/local-stem-separation.md) extract four stems locally. A ground-truth scoring tool compares isolation, not just reconstruction. Selected roles still need listening checks. |
+| Compare a replacement in context | Creates original, removal-only and replacement versions from aligned WAVs; reports attenuation-only loudness matching for A/B. Does not infer that the replacement plays the right notes. |
+| Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. FL MIDI import and a scratch render were verified manually. |
+| Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
+| Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
+| Try sound-design variations | Renders tunable subs/saws/wubs and equal-length dry, ring-mod and convolution WAVs. The offline sounds are samples, not native presets or automation. |
 
-**Not yet qualified:** automatic new Audio Clip import, stem-isolation quality across real songs,
-arbitrary plugin or preset loading, persistent automated automation lanes,
-and one-click native export on a real scratch project. Existing parameter
-controls are not a claim that every VST behaves identically.
+## Not yet qualified
+
+- Automatic insertion of a new Audio Clip with preserved pitch and timing.
+- Stem-isolation performance across real releases. The current model comparison uses
+  one original controlled fixture, not a cross-genre verdict.
+- Automatic transcription of isolated parts into reliable editable notes. For now,
+  review the pitch, phrasing, slides and timing first, then export intentional MIDI.
+- Loading and programming arbitrary plugins, full native ring-mod and convolution
+  chains, and writing persistent Playlist automation clips.
+- End-to-end unattended native remixing and production export outside the
+  documented scratch-project case.
 
 ## Quick setup
 
