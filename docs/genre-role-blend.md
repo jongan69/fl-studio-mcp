@@ -78,3 +78,27 @@ rhythm source for drums. Hardstyle intentionally leaves the bass lane empty
 when the pitched kick tail is meant to supply the low end.
 
 [midi-import]: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/automation_midiimport.htm
+
+## Write the progression and lead, not just the genre
+
+Add an optional `progression` with one chord per bar (the list repeats when it
+divides the total length). Each chord takes a scale `degree` from 1–7 and a
+`color`: profile, triad, seventh, add9, sus2, sus4, major, minor, maj7, or min7.
+An optional `bass_degree` lets the bass hold a pedal note under a chord change.
+For example, in A minor try Am(add9) → Fmaj7/A → C(add9) → Gsus4. In the tool,
+those are degrees 1, 6 with bass degree 1, 3, and 7. Major/minor and maj7/min7
+can deliberately change the local chord quality instead of silently changing
+the project key.
+
+Turn on `voice_leading` to choose nearby inversions and avoid unnecessarily
+large jumps in the top chord voice. Use `melody` to add exact note pitches
+(`midi`), starts (`beat`, zero-based quarter-note beats), `duration` in beats,
+and optional MIDI `velocity`. The lead comes in on its own editable fifth
+channel, not flattened into the pad. Start with a small recurring motif and
+change its last phrase instead of adding notes to every bar. An example lead
+entry is `{"beat": 2.5, "duration": 1.25, "midi": 76, "velocity": 88}`.
+
+Audition the MIDI across the loop boundary. Voicing and routing are separate:
+keep the lead, chord bed, texture, and sub independently adjustable when
+assigning instruments. Moving voices mechanically does not test the emotional
+effect, and original full-song arrangement is still a separate step.
