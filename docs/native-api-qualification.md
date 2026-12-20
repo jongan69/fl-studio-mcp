@@ -27,10 +27,19 @@ official signatures, and qualify meaningful details like global indexing in
 grouped Channel Rack sessions on the actual target version. Opening a MIDI
 port, or knowing a version number, is not equivalent to that live proof.
 
-### Experimental parallel send control
+### Parallel send control
 
 `fl_edit_parallel_send` previews one edge and level between two already-named
 mixer inserts. It refuses feedback paths, zero-level sidechain-style sends,
 missing direct-to-Master paths, stale state, and unverified readback. It does
 not load an effect, stretch an impulse response, or create compressor
 sidechain input assignments. Always verify on a scratch project first.
+
+Verified on macOS in FL Studio 26.1.7.5421: Insert 4 → Insert 6 at normalized
+0.35 survived save/reopen. Both direct Master levels stayed 0.8. An overlapping
+reverse edge and the earlier preview token were refused. Changing the level,
+disabling the send, and restoring it all read back as requested. Native split
+WAVs contained signal on both inserts; the return was 14.63 dB below the
+source in this fixture, with 0.99999 sample correlation because no effect was
+loaded. This verifies a live parallel signal path, not Convolver setup or
+sidechain compression.
