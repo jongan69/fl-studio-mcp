@@ -161,3 +161,17 @@ def test_piano_mailbox_follows_installed_settings(tmp_path, monkeypatch):
     installed = module.installed_bytes(source, piano / source.name)
     assert f"return {str(piano)!r}".encode() in installed
     compile(installed, source.name, "exec")
+
+
+def test_native_completion_waits_for_a_finalized_riff_header(tmp_path):
+    from fl_studio_mcp.tools.native_export import _completed_riff_stamp
+
+    out = tmp_path / "proof.wav"
+    assert _completed_riff_stamp(out) is None
+    tone(out, 6000)
+    expected = out.read_bytes()
+    assert _completed_riff_stamp(out)[0] == len(expected)
+    out.write_bytes(expected[:-10])
+    assert _completed_riff_stamp(out) is None
+    out.write_bytes(expected[:4] + b"\0\0\0\0" + expected[8:])
+    assert _completed_riff_stamp(out) is None

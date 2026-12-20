@@ -97,8 +97,9 @@ Do not concurrently enqueue notes while the FL piano script is processing.
   confirmed scratch run, a new output on a hard-link-capable filesystem, and an
   expected duration including tails. It invokes FL on a sibling copy and only
   publishes a WAV after decode and duration checks. Automated tests use simulated
-  native process output with real WAV/QC. It is not yet qualified on a native
-  render on this Mac. Use manual FL export for paid/project-critical output.
+  native process output with real WAV/QC. A native Mac smoke delivered a complete non-silent WAV at the expected
+  range and exact bar onset. This is an export/QC check, not a claim about
+  sample or plugin sound. Listen and use manual FL export for critical output.
 
 ### macOS with FL user data on another drive
 
