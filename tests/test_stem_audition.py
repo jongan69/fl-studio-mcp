@@ -74,3 +74,33 @@ def test_wrong_geometry_cannot_create_output_directory(tmp_path):
     with pytest.raises(ValueError, match="identical"):
         audition_stem_replacement(p["mix"], p["bass"], str(short), str(output))
     assert not output.exists()
+
+
+def test_baked_ab_is_level_matched_gain_only(tmp_path):
+    p, _ = fixture(tmp_path)
+    raw = tmp_path / "raw"
+    baked = tmp_path / "baked"
+    orig = audition_stem_replacement(p["mix"], p["bass"], p["synth"], str(raw), 8)
+    result = audition_stem_replacement(p["mix"], p["bass"], p["synth"], str(baked), 8, True)
+    assert [r["sha256"] for r in orig["files"]] == [r["sha256"] for r in result["files"]]
+    a, b = result["listening_ab"]
+    assert abs(a["integrated_lufs"] - b["integrated_lufs"]) <= 0.2
+    for row in (a, b):
+        assert row["true_peak_dbtp"] <= -1
+        gain = 10 ** (row["applied_gain_db"] / 20)
+        assert gain <= 1
+        assert pcm(baked / row["file"]) == pytest.approx(
+            [x * gain for x in pcm(raw / row["of"])], abs=1e-7,
+        )
+
+
+def test_silent_pair_is_not_published_as_level_matched(tmp_path):
+    p, _ = fixture(tmp_path)
+    with wave.open(p["mix"], "wb") as wav:
+        wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\0" * RATE)
+    with pytest.raises(ValueError, match="measurable loudness"):
+        audition_stem_replacement(
+            p["mix"], p["bass"], p["synth"], str(tmp_path / "silent"), 0, True,
+        )
+    assert not (tmp_path / "silent").exists()
