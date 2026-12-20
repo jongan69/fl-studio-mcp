@@ -13,6 +13,51 @@ def register_mixer_tools(mcp: FastMCP) -> None:
     from fl_studio_mcp.utils.connection import get_connection
 
     @mcp.tool()
+    def fl_list_effect_slots(track: int) -> dict:
+        """List loaded effects, slot mix and supported on/off state on one mixer insert."""
+        return get_connection().send_command("mixer.effectSlots", {"track": track})
+
+    @mcp.tool()
+    def fl_edit_effect_mix(
+        track: int,
+        slot_index: int,
+        track_name: str,
+        plugin_name: str,
+        mix: float,
+        preview_token: str | None = None,
+    ) -> dict:
+        """Preview or commit a loaded insert effect's wet/dry mix with live readback.
+
+        Supply exact insert and plugin names and a normalized 0–1 mix. Use the
+        returned preview token for the matching commit. Does not bypass the
+        effect, change the plug-in's own wet/dry controls, or edit mixer routes.
+        """
+        conn = get_connection()
+        result = conn.send_command("mixer.guardedEffectMix", {
+            "track": track, "slot_index": slot_index, "track_name": track_name,
+            "plugin_name": plugin_name, "mix": mix, "preview_token": preview_token,
+        })
+        token = result.get("transaction_token")
+        if result.get("status") != "pending_readback" or not token:
+            return result
+        try:
+            return _settle_effect_mix(conn, token, result)
+        except (OSError, RuntimeError):
+            return {**result, "status": "outcome_unknown",
+                    "error": "Mixer readback disconnected; inspect before retrying"}
+
+    def _settle_effect_mix(conn, token, result):
+        import time
+
+        for _ in range(15):
+            time.sleep(.055)
+            reply = conn.send_command("mixer.effectMixStatus", {"transaction_token": token})
+            if reply.get("status") != "pending_readback":
+                return reply
+        return {**result, "status": "outcome_unknown",
+                "error": "Mixer readback timed out; inspect before retrying"}
+
+    @mcp.tool()
     def fl_edit_parallel_send(
         source: int,
         destination: int,

@@ -65,6 +65,8 @@ TRIGGER_NOTE = 127
 PROJECT_SESSION = str(time.time_ns())
 PLUGIN_PREVIEW = None
 SEND_PREVIEW = None
+EFFECT_MIX_PREVIEW = None
+EFFECT_MIX_PENDING = None
 
 
 def OnInit():
@@ -76,10 +78,12 @@ def OnInit():
 
 
 def _advance_project_session():
-    global PROJECT_SESSION, PLUGIN_PREVIEW, SEND_PREVIEW
+    global PROJECT_SESSION, PLUGIN_PREVIEW, SEND_PREVIEW, EFFECT_MIX_PREVIEW, EFFECT_MIX_PENDING
     PROJECT_SESSION = str(time.time_ns())
     PLUGIN_PREVIEW = None
     SEND_PREVIEW = None
+    EFFECT_MIX_PREVIEW = None
+    EFFECT_MIX_PENDING = None
 
 
 def OnProjectLoad(status):
@@ -158,6 +162,12 @@ def dispatch_command(action: str, params: dict) -> dict:
 
     if action == "mixer.guardedParallelSend":
         return guarded_parallel_send(params)
+    if action == "mixer.effectSlots":
+        return inspect_effect_slots(params)
+    if action == "mixer.guardedEffectMix":
+        return guarded_effect_mix(params)
+    if action == "mixer.effectMixStatus":
+        return effect_mix_status(params)
     if action == "plugins.guardedEdit":
         return guarded_plugin_edit(params)
     if action == "channels.guardedGridEdit":
@@ -1065,6 +1075,146 @@ def guarded_parallel_send(params: dict) -> dict:
             "observed": after,
         }
     return {**receipt, "status": "verified", "observed": after}
+
+
+def _effect_slot_layout(track):
+    if type(track) is not int or not 1 <= track < mixer.trackCount() - 1:
+        raise ValueError("Provide an existing non-Master mixer insert")
+    counter = getattr(mixer, "getSlotCount", None)
+    count = counter(track) if counter is not None else 10
+    if type(count) is not int or not 0 <= count <= 25:
+        raise ValueError("FL returned an unsupported effect-slot count")
+    return count
+
+
+def _effect_slot_identity(track, slot):
+    if not plugins.isValid(track, slot):
+        return None
+    return (plugins.getPluginName(track, slot), plugins.getPluginName(track, slot, True),
+            plugins.getParamCount(track, slot))
+
+
+def _read_effect_mix(track, slot):
+    level = mixer.getPluginMixLevel(track, slot)
+    if type(level) not in (int, float) or not 0 <= level <= 1:
+        raise ValueError("FL returned an unreadable effect mix value")
+    return level
+
+
+def inspect_effect_slots(params):
+    track = params["track"]
+    count = _effect_slot_layout(track)
+    read_enabled = getattr(mixer, "getPluginMuteState", None)
+    rows = []
+    for slot in range(count):
+        identity = _effect_slot_identity(track, slot)
+        if identity is None:
+            continue
+        rows.append({
+            "slot_index": slot, "plugin": identity[0], "instance_name": identity[1],
+            "mix": _read_effect_mix(track, slot) if hasattr(mixer, "getPluginMixLevel") else None,
+            "enabled": bool(read_enabled(track, slot)) if read_enabled is not None else None,
+        })
+    return {"track": track, "track_name": mixer.getTrackName(track), "slot_count": count,
+            "slot_count_reported_by_host": hasattr(mixer, "getSlotCount"), "loaded": rows}
+
+
+def guarded_effect_mix(params):
+    """Preview a wet/dry edit on one existing named slot and verify live readback."""
+    global EFFECT_MIX_PREVIEW, EFFECT_MIX_PENDING
+    if EFFECT_MIX_PENDING is not None:
+        if time.monotonic_ns() - EFFECT_MIX_PENDING[1] > 2_000_000_000:
+            EFFECT_MIX_PENDING = None
+            return {"status": "outcome_unknown",
+                    "error": "Earlier write was not verified; inspect before retrying"}
+        raise ValueError("A mixer mix write awaits verification; do not retry")
+    track, slot = params["track"], params["slot_index"]
+    name, plugin_name = params["track_name"], params["plugin_name"]
+    desired, token = params["mix"], params.get("preview_token")
+    if type(slot) is not int or slot < 0 or type(desired) not in (float, int):
+        raise ValueError("Provide a zero-based slot and normalized mix")
+    if not 0 <= desired <= 1 or not all(isinstance(n, str) and n.strip() for n in
+                                        (name, plugin_name)):
+        raise ValueError("Provide exact names and a mix from 0 to 1")
+    if not hasattr(mixer, "getPluginMixLevel") or not hasattr(mixer, "setPluginMixLevel"):
+        raise ValueError("This FL build does not expose effect-slot mix control")
+
+    def inspect():
+        if not general.safeToEdit() or transport.isPlaying() or transport.isRecording():
+            raise ValueError("Stop playback and recording before editing an effect mix")
+        layout = _effect_slot_layout(track)
+        if slot >= layout or mixer.getTrackName(track) != name:
+            raise ValueError("Mixer insert or slot differs; no edit attempted")
+        identity = _effect_slot_identity(track, slot)
+        if identity is None or identity[0] != plugin_name:
+            raise ValueError("Plugin identity differs; no edit attempted")
+        return (PROJECT_SESSION, general.getProjectTitle(), layout, identity), _read_effect_mix(
+            track, slot,
+        )
+
+    target, before = inspect()
+    plan = (track, slot, name, desired, target, before)
+    receipt = {"track": track, "slot_index": slot, "track_name": name, "plugin": plugin_name,
+               "instance_name": target[3][1], "project": target[1],
+               "before": before, "proposed": desired}
+    if token is None:
+        stamp = time.monotonic_ns()
+        token = f"{PROJECT_SESSION}.mix.{stamp}"
+        EFFECT_MIX_PREVIEW = (token, stamp, plan)
+        return {**receipt, "status": "preview", "preview_token": token, "expires_in_seconds": 120}
+    record = EFFECT_MIX_PREVIEW
+    if not record or token != record[0]:
+        raise ValueError("Effect mix preview missing or already used")
+    EFFECT_MIX_PREVIEW = None
+    if time.monotonic_ns() - record[1] > 120_000_000_000 or plan != record[2]:
+        raise ValueError("Effect mix preview expired or changed; no edit attempted")
+
+    if abs(before - desired) <= 1e-4:
+        return {**receipt, "status": "verified_no_change", "observed": before}
+    try:
+        mixer.setPluginMixLevel(track, slot, desired, midi.PIM_None)
+    except Exception:
+        return {**receipt, "error": "FL did not confirm the write; inspect before retrying",
+                "status": "outcome_unknown"}
+    # FL smooths this event after the MIDI callback returns. An immediate getter
+    # can return the old value even though the requested change is queued.
+    EFFECT_MIX_PENDING = (token, time.monotonic_ns(), inspect, target, receipt)
+    return {**receipt, "status": "pending_readback", "transaction_token": token}
+
+
+def effect_mix_status(params):
+    global EFFECT_MIX_PENDING
+    record = EFFECT_MIX_PENDING
+    if not record or params.get("transaction_token") != record[0]:
+        return {"status": "outcome_unknown", "error": "Effect mix transaction missing or stale"}
+    token, stamp, inspect, target, receipt = record
+    elapsed = time.monotonic_ns() - stamp
+
+    def unknown():
+        return {**receipt, "status": "outcome_unknown",
+                "error": "Effect mix outcome could not be verified; inspect before retrying"}
+
+    try:
+        identity, observed = inspect()
+        if identity != target:
+            raise RuntimeError("Effect slot no longer matches the preview")
+    except Exception:
+        EFFECT_MIX_PENDING = None
+        return unknown()
+    if elapsed >= 35_000_000 and abs(observed - receipt["proposed"]) <= 1e-4:
+        EFFECT_MIX_PENDING = None
+        return {**receipt, "status": "verified", "observed": observed}
+    if elapsed < 650_000_000:
+        return {**receipt, "status": "pending_readback", "transaction_token": token}
+    EFFECT_MIX_PENDING = None
+    # If the settled control is neither the old nor requested value, a person
+    # may have touched it. Do not clobber that value by writing a rollback.
+    if abs(observed - receipt["before"]) > 1e-4:
+        return {**unknown(), "observed": observed}
+    # The full settling window elapsed with the previous value still present.
+    # Leave it untouched and report that no change was verified.
+    return {**receipt, "status": "unchanged_readback", "observed": observed,
+            "error": "Effect mix did not settle to the requested value"}
 
 
 def guarded_plugin_edit(params: dict) -> dict:

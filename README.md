@@ -29,6 +29,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Compare a replacement in context | Creates original, removal-only and replacement versions from aligned WAVs; reports attenuation-only loudness matching for A/B. Does not infer that the replacement plays the right notes. |
 | Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. FL MIDI import and a scratch render were verified manually. |
 | Route a parallel FX return | [Preview a native mixer send](docs/native-api-qualification.md#parallel-send-control) with exact level and unchanged direct Master paths. Save/reopen and split-track signal verified on Mac. |
+| Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
 | Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
 | Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
 | Try sound-design variations | Renders tunable subs/saws/wubs and equal-length dry, ring-mod and convolution WAVs. The offline sounds are samples, not native presets or automation. |
