@@ -108,3 +108,45 @@ def test_inference_invokes_only_the_pinned_entry_point(monkeypatch):
     stem._infer(
         Path("/python with spaces"), Path("/model"), Path("/test source.wav"), Path("/stage")
     )
+
+
+def test_demucs_is_explicit_pinned_and_verified_before_worker(tmp_path, monkeypatch):
+    exe = tmp_path / "python"
+    exe.touch()
+    exe.chmod(0o700)
+    model = tmp_path / stem.DEMUCS_MODEL
+    model.write_bytes(b"pinned checkpoint")
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    monkeypatch.setenv("FL_MCP_DEMUCS_PYTHON", str(exe))
+    monkeypatch.setenv("FL_MCP_DEMUCS_MODEL_DIR", str(tmp_path))
+
+    def fake(argv, **kwargs):
+        assert argv[:2] == [str(exe), "-I"]
+        assert Path(argv[2]).name == "_demucs_worker.py"
+        assert Path(argv[3]).read_bytes() == model.read_bytes()
+        assert argv[-2:] == ["/source.wav", str(stage)]
+        assert kwargs["check"] is False and not kwargs.get("shell")
+        return subprocess.CompletedProcess(argv, 0, stderr=b"")
+
+    monkeypatch.setattr(stem.subprocess, "run", fake)
+    with pytest.raises(RuntimeError, match="digest mismatch"):
+        stem._demucs_infer(Path("/source.wav"), stage, tmp_path)
+    monkeypatch.setattr(stem, "DEMUCS_SHA256", hashlib.sha256(model.read_bytes()).hexdigest())
+    stem._demucs_infer(Path("/source.wav"), stage, tmp_path)
+
+
+def test_demucs_bundle_honors_shared_reconstruction_contract(project, monkeypatch):
+    def mock_demucs(src, stage, scratch):
+        fake_infer(None, None, src, stage)
+
+    def unexpected_config():
+        raise AssertionError("Never configure Spleeter for a Demucs request")
+
+    src, out = project
+    monkeypatch.setattr(stem, "_configuration", unexpected_config)
+    monkeypatch.setattr(stem, "_demucs_infer", mock_demucs)
+    receipt = stem.separate_stems(str(src), str(out), "htdemucs")
+    assert receipt["model_name"] == stem.DEMUCS_MODEL
+    assert receipt["backend"] == "demucs==4.1.0"
+    assert receipt["technical"]["reconstruction_exact"]

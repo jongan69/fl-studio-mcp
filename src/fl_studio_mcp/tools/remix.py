@@ -283,6 +283,10 @@ def check_stem_reconstruction(reference: str, stems: list[str]) -> dict:
 
 
 def register_remix_tools(mcp):
+    from fl_studio_mcp.tools.stem_audition import audition_stem_replacement, score_stem_isolation
+
+    mcp.tool(name="fl_audition_stem_replacement")(audition_stem_replacement)
+    mcp.tool(name="fl_score_stem_isolation")(score_stem_isolation)
     mcp.tool(name="fl_checkpoint_project")(checkpoint)
     mcp.tool(name="fl_prepare_stem_kit")(prepare_stem_kit)
     mcp.tool(name="fl_compare_mix_reference")(compare_reference)

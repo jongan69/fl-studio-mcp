@@ -45,3 +45,61 @@ fixture into all four WAVs, preserving 220,500 frames per stem. The sum was
 clean source isolation on commercial music. No real song was uploaded. The integration uses the published Origami backend
 without vendoring its code or Deezer model assets. See the upstream
 [origin and notices](https://github.com/origami-research/fl-studio-agent/blob/v0.1.44/NOTICE.md).
+
+## Optional Hybrid Demucs
+
+To try a second model, provision `demucs==4.1.0` and `numpy` in a separate
+CPU-capable Python environment. Download the upstream [htdemucs
+checkpoint](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th)
+to a controlled folder. Set `FL_MCP_DEMUCS_PYTHON` to that environment's Python
+and `FL_MCP_DEMUCS_MODEL_DIR` to the checkpoint's folder. Use
+`fl_separate_stems(..., backend="htdemucs")`. The worker copies and verifies the
+entire exact checkpoint digest before loading, uses CPU inference, and does not
+download weights, upload audio, or fall back to a different model. The default
+remains Spleeter. If a Demucs stem would clip PCM16, the worker refuses it; make
+a new attenuated source copy and rerun if needed.
+
+Use the [Demucs project](https://github.com/adefossez/demucs) for model
+provenance and attribution. No weights or third-party source ship in this repo.
+
+## Evidence: separation is not reconstruction
+
+`fl_score_stem_isolation` compares an isolated estimate against a **known,
+sample-aligned** target using scale-invariant signal-to-distortion ratio
+(SI-SDR), aligned SNR, and the original mixture as a baseline. Do not use
+another model as ground truth or trust one metric to judge what sounds right.
+
+On one authored 14.55-second stereo fixture (synthesized drums, bass and
+chords plus computer-generated spoken voice; separate original tracks known),
+the two local models gave the following SI-SDR in dB. Higher is better on this
+fixture only:
+
+| Stem | Spleeter | htdemucs |
+| --- | ---: | ---: |
+| Vocals | 10.0 | 17.4 |
+| Drums | 6.1 | 23.2 |
+| Bass | 20.2 | 34.6 |
+| Other | 9.4 | 14.0 |
+
+Spleeter's sum reconstructed the stereo mixture at roughly 65 dB residual SNR
+and Hybrid Demucs at roughly 34 dB. Yet Demucs had the cleaner isolated parts
+by SI-SDR on this test. Listen for bleeding drums, vocal tails and missing
+attacks in a real track before deciding which model, or which stem, to use.
+Never splice estimates from different models and assume they reconstruct
+together.
+
+## Replace a part without losing the original
+
+Loop one phrase where the chosen stem is reasonably clean. Identify its
+notes and performance manually first, including pickups, slides, rests,
+octaves and note lengths. Keep the musical timing, compare an original-sounding
+synth rebuilt from those notes, then decide whether to preserve or reharmonize
+it for the drop. A copied note list does not recreate a sound.
+
+Render the exact same range and aligned start for the source mix, estimated
+stem and alternate part. `fl_audition_stem_replacement` gives you an original
+mix, the subtraction on its own, and the replacement mix. Listen to the
+removal-only version before judging the replacement. Residual notes or missing
+kick are reasons to change model, edit the phrase boundary or keep the
+original, not to apply more gain. Set the reported attenuation-only A/B gains
+to compare without loudness bias; they are not baked into the float WAVs.
