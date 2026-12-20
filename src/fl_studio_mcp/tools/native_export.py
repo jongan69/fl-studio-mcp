@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import Lock
 
 from fl_studio_mcp.tools.audio import verify_native_export
+from fl_studio_mcp.tools.media_publish import publish_media_file
 from fl_studio_mcp.tools.remix import _digest, _flp, checkpoint
 
 _export_lock = Lock()
@@ -144,7 +145,7 @@ def export_saved_scratch(
             shutil.copyfile(bounce, verified)
             if _digest(verified) != report["export"]["file"]["sha256"]:
                 raise RuntimeError("Export changed before delivery")
-            os.link(verified, output)
+            publish_media_file(verified, output)
         summary = report["export"]
         return {
             "output": str(output),

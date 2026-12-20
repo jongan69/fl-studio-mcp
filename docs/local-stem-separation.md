@@ -29,9 +29,12 @@ minutes. If necessary, explicitly convert a local source without overwriting it:
 `ffmpeg -n -i input.flac -ar 44100 -ac 2 -c:a pcm_s16le remix-source.wav`.
 The tool records the digest of that WAV, not of the original FLAC.
 
-Point `output_dir` at a nonexistent directory with an existing parent. Use a
-local filesystem with atomic exclusive directory rename; unsupported filesystems
-fail without publishing the bundle. The output WAVs preserve source frames and
+Point `output_dir` at a nonexistent directory with an existing parent.
+Atomic exclusive rename is used where available. On drives such as macOS exFAT,
+the tool reserves a new directory exclusively, verifies staged media before
+copying, and writes the manifest last. An interrupted copy may leave an
+incomplete directory; a readable manifest and matching hashes are required
+before using it. Choose a new path rather than retrying over an existing one. The output WAVs preserve source frames and
 channel layout. The manifest records file hashes, the pinned model, and the
 four-way reconstruction result. Exact reconstruction uses a null SNR and a
 separate exact flag. A stem sum below 20 dB SNR fails; reconstructing the mix is

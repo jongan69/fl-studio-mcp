@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fl_studio_mcp.tools.audio import measure, run
+from fl_studio_mcp.tools.media_publish import publish_media_file
 
 RATE = 48_000
 WAVES = ("sine", "triangle", "saw", "square")
@@ -148,7 +149,7 @@ def export_synth_voice(
             or result["true_peak_dbtp"] > -1
         ):
             raise RuntimeError("Voice failed length or headroom readback; nothing was saved")
-        os.link(staging, path)
+        publish_media_file(staging, path)
     return {
         "path": str(path), "midi_note": midi_note, "root_hz": round(root, 5),
         "sample_rate": RATE, "frames": frames, "project_bpm": project_bpm,

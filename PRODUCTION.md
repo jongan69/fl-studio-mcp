@@ -189,3 +189,15 @@ prove that the WAV came from that project or that every intended part is audible
 four source-aligned WAVs and an integrity receipt from a separately provisioned
 local CPU backend. The adapter is fixture-tested; real-model inference and
 production listening have not been verified in this checkout.
+
+
+### Generated media on external drives
+
+On filesystems that do not support hardlinks or atomic exclusive directory
+renames, the generated WAV/MIDI tools use exclusive file creation and the
+stem/note bundle tools copy their manifest last. They never adopt an existing
+destination. A bundle without a readable manifest and matching files is
+incomplete. This portability case was tested against a physically attached
+exFAT volume on macOS. Atomic publication of a project checkpoint or modified
+FLP is unchanged and still requires a compatible filesystem; export media
+to the external drive and keep the transactional FLP copy on APFS or NTFS.
