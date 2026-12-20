@@ -103,3 +103,30 @@ removal-only version before judging the replacement. Residual notes or missing
 kick are reasons to change model, edit the phrase boundary or keep the
 original, not to apply more gain. Set the reported attenuation-only A/B gains
 to compare without loudness bias; they are not baked into the float WAVs.
+
+## Reviewable note candidates
+
+An optional local [Spotify Basic Pitch](https://github.com/spotify/basic-pitch)
+runner drafts pitch, timing and bend-contour candidates from a short, isolated
+PCM WAV. Provision `basic-pitch[onnx]==0.4.0` and `setuptools==80.9.0` in a
+separate Python 3.11 environment. Point `FL_MCP_PITCH_PYTHON` at that
+environment's Python and `FL_MCP_PITCH_MODEL_DIR` at the folder containing
+the package's pinned `nmp.onnx` (the ICASSP 2022 ONNX asset). Runtime verifies
+the exact model hash and doesn't use other installed models or send audio out.
+
+- Use `fl_draft_stem_notes` on an isolated 0.2–90 second part; set its approximate
+  pitch range and keep the original timing. The result is JSON, not MIDI.
+- Inspect candidates in `fl_list_stem_note_candidates` without pulling the
+  whole bend contour into the model context. Listen and correct octave errors,
+  merged repeats and false attacks. Activation is not a probability.
+- `fl_export_reviewed_stem_midi` requires you to supply the edited note sequence,
+  source digest and verified project BPM. It preserves audio-relative timing;
+  no grid quantization or pitch bends are silently applied. Import into a new
+  project and preserve a separate dry source. The JSON contains the draft bends
+  if you want to recreate them deliberately.
+
+In one authored 32-note bass phrase estimated by Hybrid Demucs, the model
+suggested 40 notes; 29 matched an original pitch and onset within 80 ms
+(29/32 recall, 29/40 precision under that rule). The subsequent MIDI proof used
+all 32 known, reviewed notes, not those raw guesses. This is a workflow
+verification, not reliable automatic bass, slide, or chord transcription.

@@ -23,6 +23,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Replace a saved audio source | [Preview and relink](docs/saved-audio-relink.md) a single existing clip to a matching PCM WAV without changing its position, on supported FL 26.1.7 projects. |
 | Prepare a remix | Makes exact-frame WAV stems from pre-separated input at a verified tempo and generates a track/bar import plan. Tests stem reconstruction and measures mix differences. |
 | Separate local audio | [Optional Spleeter and Hybrid Demucs](docs/local-stem-separation.md) extract four stems locally. A ground-truth scoring tool compares isolation, not just reconstruction. Selected roles still need listening checks. |
+| Draft and review stem notes | [Optional local note candidates](docs/local-stem-separation.md#reviewable-note-candidates); export the reviewed part as MIDI without moving its timing or changing the source. |
 | Compare a replacement in context | Creates original, removal-only and replacement versions from aligned WAVs; reports attenuation-only loudness matching for A/B. Does not infer that the replacement plays the right notes. |
 | Write an editable genre sketch | [26 production profiles](docs/genre-role-blend.md), role-based blends, multitrack MIDI, explicit chords, smooth inversions and a separate lead. FL MIDI import and a scratch render were verified manually. |
 | Route a parallel FX return | [Preview a native mixer send](docs/native-api-qualification.md#parallel-send-control) with exact level and unchanged direct Master paths. Save/reopen and split-track signal verified on Mac. |
@@ -36,7 +37,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 - Stem-isolation performance across real releases. The current model comparison uses
   one original controlled fixture, not a cross-genre verdict.
 - Automatic transcription of isolated parts into reliable editable notes. For now,
-  review the pitch, phrasing, slides and timing first, then export intentional MIDI.
+  review the draft pitch, phrasing, slides and timing first, then export intentional MIDI.
 - Loading and programming arbitrary plugins, full native ring-mod and convolution
   chains, and writing persistent Playlist automation clips.
 - End-to-end unattended native remixing and production export outside the
