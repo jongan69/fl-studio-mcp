@@ -73,14 +73,49 @@ def score_stem_isolation(mixture: str, reference_stem: str, estimated_stem: str)
     }
 
 
+def _bake_ab(stage: Path, pair: list[dict], target: float, timing: tuple) -> list[dict]:
+    listening = []
+    for row, label in zip(pair, ("A-original", "B-replacement"), strict=True):
+        name = f"listen-{label}.wav"
+        # The common target reserves margin for the true-peak meter's display precision.
+        gain = min(0.0, target - row["integrated_lufs"])
+        run("ffmpeg", [
+            "-v", "error", "-xerror", "-n", "-i", str(stage / row["file"]),
+            "-af", f"volume={gain:.6f}dB", "-c:a", "pcm_f32le", str(stage / name),
+        ])
+        info = measure(str(stage / name))
+        aud = info["file"]["audio"]
+        result_timing = int(aud["sample_rate"]), int(aud["duration_ts"]), aud["channels"]
+        loudness, peak = info["integrated_lufs"], info["true_peak_dbtp"]
+        if (result_timing != timing or not math.isfinite(loudness)
+                or abs(loudness - target) > 0.2 or not math.isfinite(peak) or peak > -1.0):
+            raise ValueError(
+                "Rendered A/B failed timing, matched loudness or true-peak verification. "
+                "Use a longer audible passage or audition the unbaked previews."
+            )
+        listening.append({
+            "file": name, "of": row["file"], "sha256": info["file"]["sha256"],
+            "applied_gain_db": round(gain, 6), "integrated_lufs": loudness,
+            "true_peak_dbtp": peak,
+        })
+    if abs(listening[0]["integrated_lufs"] - listening[1]["integrated_lufs"]) > 0.2:
+        raise ValueError("Rendered A/B differs by more than 0.2 LU")
+    return listening
+
+
 def audition_stem_replacement(
     source: str,
     removed_stem: str,
     replacement: str,
     output_directory: str,
     replacement_gain_db: float = 0,
+    bake_level_matched_ab: bool = False,
 ) -> dict:
-    """Create original, removal-only and replacement mix WAVs of identically aligned inputs."""
+    """Create original, removal-only and replacement mix WAVs of identically aligned inputs.
+
+    Opt in to two additional attenuation-only A/B listening files. These are
+    remeasured for matched loudness and true peak, without changing raw previews.
+    """
     if not math.isfinite(replacement_gain_db) or not -24 <= replacement_gain_db <= 12:
         raise ValueError("Use a replacement gain from -24 to +12 dB")
     inputs = [probe(x) for x in (source, removed_stem, replacement)]
@@ -149,6 +184,15 @@ def audition_stem_replacement(
                 round(target - row["integrated_lufs"], 2)
                 if target is not None and row in ab else None
             )
+        listening = []
+        listening_target = None
+        if bake_level_matched_ab:
+            if target is None:
+                raise ValueError("Both A/B previews must have measurable loudness")
+            listening_target = min(
+                target, min(r["integrated_lufs"] - r["true_peak_dbtp"] - 1.1 for r in ab),
+            )
+            listening = _bake_ab(stage, ab, listening_target, (rate, frames, ch))
         if any(_sha256(Path(item["path"])) != item["sha256"] for item in inputs):
             raise ValueError("Source changed during audition")
         result = {
@@ -157,7 +201,8 @@ def audition_stem_replacement(
             "replacement_gain_db": replacement_gain_db, "sample_rate": rate,
             "frames": frames, "files": outputs,
             "ab_target_lufs": target,
-            "limits": "Float previews; audition gains are not baked in. "
+            "listening_ab": listening, "listening_target_lufs": listening_target,
+            "limits": "Raw float previews are unchanged; listening copies use gain only. "
             "Subtraction can leave bleed or remove shared energy. Inspect removal-only first.",
         }
         (stage / "replacement-audition.json").write_text(

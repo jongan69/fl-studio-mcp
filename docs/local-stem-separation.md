@@ -170,7 +170,12 @@ mix, the subtraction on its own, and the replacement mix. Listen to the
 removal-only version before judging the replacement. Residual notes or missing
 kick are reasons to change model, edit the phrase boundary or keep the
 original, not to apply more gain. Set the reported attenuation-only A/B gains
-to compare without loudness bias; they are not baked into the float WAVs.
+to compare without loudness bias, or set `bake_level_matched_ab=true` for
+ready-to-play `listen-A-original.wav` and `listen-B-replacement.wav`. The two
+listening copies receive only gain reduction, not limiting or compression.
+They must agree within 0.2 LU and stay at or below −1 dBTP after rendering.
+The three original float WAVs are unchanged. Digital silence, insufficient
+loudness data or a failed measurement withholds the requested matched bundle.
 
 ## Reviewable note candidates
 
@@ -211,3 +216,12 @@ octave in polyphonic or heavily processed material.
 On the same 32-note bass fixture, all 32 pitches matched when given the
 known original windows. That result is **conditional on timing already being
 known**, not an improvement in automatic onset recall.
+
+### Native same-note listening check
+
+The MCP rendered both listening files on the authorized trance example using
+the saved-and-reopened native saw/sub layer at the same WAV start and length.
+Both 1,245,176-frame stereo files measured −17.31 LUFS. Original and replacement
+peaks were −6.18 and −4.84 dBTP, respectively. This verifies the comparison
+pipeline, not that the replacement is preferable or the extracted bass is clean
+enough on other tracks.
