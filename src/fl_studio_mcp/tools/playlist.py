@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
+import json
 import os
 import struct
+import tempfile
 from pathlib import Path
 
 from fl_studio_mcp.tools.remix import _flp
@@ -232,3 +235,238 @@ def move_audio_clip(
         "output_sha256": hashlib.sha256(updated).hexdigest(),
         **receipt,
     }
+
+
+def _pcm_wav(path: Path) -> dict:
+    """Read standard integer PCM RIFF/WAVE geometry and hash the exact file."""
+    with path.open("rb") as f:
+        st = os.fstat(f.fileno())
+        if not 44 <= st.st_size <= 1024**3:
+            raise ValueError("PCM WAV must be between 44 bytes and 1 GiB")
+        header = f.read(12)
+        if (
+            len(header) != 12
+            or header[:4] != b"RIFF"
+            or header[8:] != b"WAVE"
+            or struct.unpack_from("<I", header, 4)[0] != st.st_size - 8
+        ):
+            raise ValueError("Expected a complete RIFF PCM WAV")
+        fmt, size = None, None
+        for _ in range(1024):
+            if f.tell() == st.st_size:
+                break
+            chunk = f.read(8)
+            if len(chunk) != 8:
+                raise ValueError("Truncated WAV chunk header")
+            tag, n = struct.unpack("<4sI", chunk)
+            end = f.tell() + n + n % 2
+            if end > st.st_size:
+                raise ValueError("Truncated WAV chunk")
+            if tag == b"fmt ":
+                if fmt is not None or n < 16:
+                    raise ValueError("Missing or ambiguous WAV format")
+                fmt = struct.unpack("<HHIIHH", f.read(16))
+            elif tag == b"data":
+                if size is not None:
+                    raise ValueError("Ambiguous WAV audio data")
+                size = n
+            f.seek(end)
+        else:
+            raise ValueError("Too many WAV chunks")
+        if fmt is None or not size:
+            raise ValueError("Missing PCM WAV format or audio")
+        encoding, channels, rate, bytes_per_sec, block, bits = fmt
+        if (
+            encoding != 1
+            or bits not in (8, 16, 24, 32)
+            or not 1 <= channels <= 8
+            or not 1 <= rate <= 384000
+            or block != channels * (bits // 8)
+            or bytes_per_sec != rate * block
+            or size % block
+        ):
+            raise ValueError("Expected standard integer PCM WAV with complete sample frames")
+        f.seek(0)
+        digest = hashlib.sha256()
+        size_read = 0
+        while chunk := f.read(1024**2):
+            size_read += len(chunk)
+            if size_read > st.st_size:
+                raise ValueError("WAV changed while reading")
+            digest.update(chunk)
+        end_stat = os.fstat(f.fileno())
+        if size_read != st.st_size or (
+            st.st_mtime_ns,
+            st.st_ctime_ns,
+        ) != (end_stat.st_mtime_ns, end_stat.st_ctime_ns):
+            raise ValueError("WAV changed while reading")
+    return {
+        "sample_rate": rate,
+        "channels": channels,
+        "frames": size // block,
+        "bits_per_sample": bits,
+        "sha256": digest.hexdigest(),
+    }
+
+
+def _link_event(raw: bytes, item: int) -> tuple[int, int, int]:
+    """Return event-start, sample-start and sample-end for the target channel."""
+    channel, prior_end = None, 22
+    matches = []
+    for key, pos, size in _events(raw):
+        if key in (65, 99, 233, 236):
+            channel = None
+        if key == 64:
+            channel = int.from_bytes(raw[pos : pos + size], "little")
+        if key == 196 and channel == item:
+            matches.append((prior_end, pos, pos + size))
+        prior_end = pos + size
+    if len(matches) != 1 or raw[matches[0][0]] != 196:
+        raise ValueError("Could not isolate a unique native sample-link event")
+    return matches[0]
+
+
+def _sample_event(payload: bytes) -> bytes:
+    n, size = len(payload), bytearray()
+    while n >= 128:
+        size.append((n & 127) | 128)
+        n >>= 7
+    size.append(n)
+    return bytes([196]) + size + payload
+
+
+def relink_audio_clip(
+    project: str,
+    clip_index: int,
+    replacement: str,
+    output: str | None = None,
+    expected_preview_sha256: str | None = None,
+) -> dict:
+    """Preview or replace one unshared clip's PCM WAV link in a new sibling FLP.
+
+    Exact frame count, channels and sample rate must match. No output means
+    preview. Apply requires its receipt hash, which binds the saved project,
+    clip index, original sample and replacement path/content. Only an absolute
+    replacement link and its event/chunk lengths change; FL is not opened.
+    """
+    if type(clip_index) is not int or clip_index < 1:
+        raise ValueError("Use a positive one-based clip index")
+    source, raw = _read_project(project)
+    ppq, channels, rows = _parse(raw)
+    if clip_index > len(rows):
+        raise ValueError("Clip index is beyond the saved arrangement")
+    _, tick, item, span, track, group = rows[clip_index - 1]
+    channel = channels.get(item, {})
+    if channel.get(21) != b"\x04" or not channel.get(196) or group:
+        raise ValueError("Choose an existing ungrouped native Audio Clip with a WAV link")
+    if sum(row[2] == item for row in rows) != 1:
+        raise ValueError("The audio channel is shared by more than one Playlist clip")
+    link = channel[196].decode("utf-16le")
+    if not link.endswith("\0") or not link[:-1] or "\0" in link[:-1]:
+        raise ValueError("Expected one terminated native sample link")
+    if link.startswith("%") or "\\" in link:
+        raise ValueError("Use an ordinary local PCM WAV path, not an FL alias or foreign path")
+    original = (source.parent / link[:-1]).resolve(strict=True)
+    replacement_wav = Path(replacement).expanduser().resolve(strict=True)
+    if any(p.suffix.casefold() != ".wav" or not p.is_file() for p in (original, replacement_wav)):
+        raise ValueError("Both linked samples must be local, readable .wav files")
+    if original.samefile(replacement_wav):
+        raise ValueError("Replacement already refers to the linked sample")
+    new_link = (str(replacement_wav) + "\0").encode("utf-16le")
+    if len(new_link) > 8192:
+        raise ValueError("Replacement sample link is too long")
+    before, after = _pcm_wav(original), _pcm_wav(replacement_wav)
+    shape = ("sample_rate", "channels", "frames")
+    if any(before[k] != after[k] for k in shape):
+        raise ValueError("Replacement must match sample rate, channels and exact frame count")
+    start, payload_start, end = _link_event(raw, item)
+    if raw[payload_start:end] != channel[196]:
+        raise RuntimeError("Sample event offset does not match the verified channel")
+    body = raw[22:start] + _sample_event(new_link) + raw[end:]
+    if len(body) + 22 > _BYTE_LIMIT:
+        raise ValueError("Result would exceed the saved FLP size limit")
+    updated = raw[:18] + struct.pack("<I", len(body)) + body
+    want_channels = {**channels, item: {**channel, 196: new_link}}
+    actual_ppq, actual_channels, actual_rows = _parse(updated)
+    if (
+        (actual_ppq, actual_channels) != (ppq, want_channels)
+        or [r[1:] for r in rows] != [r[1:] for r in actual_rows]
+        or updated[:18] != raw[:18]
+    ):
+        raise RuntimeError("FLP reparse did not confirm the exact relink")
+    new_start, new_payload, new_end = _link_event(updated, item)
+    if (
+        new_start != start
+        or updated[22:new_start] != raw[22:start]
+        or updated[new_end:] != raw[end:]
+        or updated[new_payload:new_end] != new_link
+    ):
+        raise RuntimeError("Non-target bytes changed during relink")
+    receipt = {
+        "clip_index": clip_index,
+        "channel": item,
+        "track": track,
+        "position_ticks": tick,
+        "length_ticks": span,
+        "source": str(source),
+        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "original": {**before, "path": str(original)},
+        "replacement": {**after, "path": str(replacement_wav)},
+        "native_reopen_verified": False,
+    }
+    signature = hashlib.sha256(
+        json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    receipt["preview_sha256"] = signature
+    if output is None:
+        return {"status": "preview", **receipt}
+    if expected_preview_sha256 != signature:
+        raise ValueError("Preview is missing or stale; source and output were not modified")
+    dest = Path(output).expanduser().absolute()
+    if dest.parent.resolve(strict=True) != source.parent or dest.suffix.lower() != ".flp":
+        raise ValueError("Choose a new sibling FLP so existing relative media links stay intact")
+    if (
+        _read_project(str(source))[1] != raw
+        or (source.parent / link[:-1]).resolve(strict=True) != original
+        or Path(replacement).expanduser().resolve(strict=True) != replacement_wav
+        or any(
+            _pcm_wav(path) != expected
+            for path, expected in ((original, before), (replacement_wav, after))
+        )
+    ):
+        raise ValueError("Source or samples changed during verification")
+    _publish_relink(dest, updated)
+    return {
+        "status": "saved_copy_verified",
+        "output": str(dest),
+        "output_sha256": hashlib.sha256(updated).hexdigest(),
+        **receipt,
+    }
+
+
+def _publish_relink(dest: Path, updated: bytes) -> None:
+    # First stage a verified write. APFS can publish it without overwriting;
+    # ExFAT uses exclusive creation and verifies readback before reporting.
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        staged = Path(tmp) / "relink.flp"
+        with staged.open("xb") as f:
+            f.write(updated)
+            f.flush()
+            os.fsync(f.fileno())
+        if staged.read_bytes() != updated:
+            raise RuntimeError("Staged FLP readback did not match verified bytes")
+        try:
+            os.link(staged, dest)
+        except OSError as error:
+            if error.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.EPERM):
+                raise
+            with dest.open("xb") as f:
+                try:
+                    f.write(updated)
+                    f.flush()
+                    os.fsync(f.fileno())
+                    if dest.read_bytes() != updated:
+                        raise RuntimeError("Saved FLP readback did not match verified bytes")
+                except BaseException:
+                    dest.unlink(missing_ok=True)
+                    raise
