@@ -29,10 +29,10 @@ import channels
 import general
 import midi
 import mixer
-import plugins
-import transport
 import patterns
 import playlist
+import plugins
+import transport
 
 
 def _get_script_dir() -> Path:
@@ -312,6 +312,16 @@ def dispatch_command(action: str, params: dict) -> dict:
     elif action == "plugins.getColor":
         return handle_plugins_get_color(params)
 
+    # Pattern and playlist commands
+    elif action == "patterns.getAll":
+        return handle_patterns_get_all()
+    elif action == "patterns.set":
+        return handle_patterns_set(params)
+    elif action == "playlist.getTracks":
+        return handle_playlist_get_tracks()
+    elif action == "playlist.setTrack":
+        return handle_playlist_set_track(params)
+
     else:
         return {"error": f"Unknown action: {action}"}
 
@@ -347,6 +357,7 @@ def handle_transport_get_status() -> dict:
         "is_recording": transport.isRecording() == 1,
         "position": transport.getSongPosHint(),
         "loop_mode": "song" if loop_mode == 1 else "pattern",
+        "tempo": mixer.getCurrentTempo() / 1000,
     }
 
 
@@ -519,6 +530,102 @@ def handle_mixer_set_track_color(params: dict) -> dict:
     color = (r << 16) | (g << 8) | b
     mixer.setTrackColor(track, color)
     return {"color": f"RGB({r}, {g}, {b})"}
+
+
+def _hex(color: int) -> str:
+    return f"#{color & 0xFFFFFF:06x}"
+
+
+def _metadata_args(params: dict, max_index: int) -> tuple:
+    index, name = params.get("index"), params.get("name")
+    values = [params.get(key) for key in ("r", "g", "b")]
+    dry_run = params.get("dry_run", True)
+    if type(index) is not int or not 1 <= index <= max_index:
+        raise ValueError("Metadata index must identify an existing pattern or Playlist track")
+    if (
+        type(name) is not str
+        or not 1 <= len(name) <= 64
+        or not name.strip()
+        or not name.isprintable()
+    ):
+        raise ValueError("Name must be 1–64 printable characters")
+    if any(type(v) is not int or not 0 <= v <= 255 for v in values):
+        raise ValueError("RGB components must be integers between 0 and 255")
+    if type(dry_run) is not bool:
+        raise ValueError("dry_run must be a boolean")
+    r, g, b = values
+    return index, name, (r << 16) | (g << 8) | b, dry_run
+
+
+def _metadata_edit(params: dict, max_index: int, get_name, get_color, set_name, set_color):
+    index, name, color, dry_run = _metadata_args(params, max_index)
+    before = {"name": get_name(index), "color": _hex(get_color(index))}
+    desired = {"name": name, "color": _hex(color)}
+    if dry_run:
+        return {"status": "preview", "index": index, "before": before, "desired": desired}
+    if general.safeToEdit() != 1 or transport.isPlaying() or transport.isRecording():
+        raise ValueError("Stop playback and recording and check FL is ready before editing")
+    try:
+        set_name(index, name)
+        set_color(index, color)
+        after = {"name": get_name(index), "color": _hex(get_color(index))}
+    except Exception as exc:
+        raise RuntimeError("Metadata write outcome unknown; inspect FL before retrying") from exc
+    if after != desired:
+        return {
+            "error": "FL metadata readback differs; inspect FL before retrying",
+            "index": index,
+            "before": before,
+            "observed": after,
+        }
+    return {"status": "applied", "index": index, "before": before, **after}
+
+
+def handle_patterns_get_all() -> dict:
+    """List patterns with name and color without assuming contiguous IDs."""
+    return {"patterns": [
+        {"index": i, "name": patterns.getPatternName(i), "color": _hex(patterns.getPatternColor(i))}
+        for i in range(1, min(10000, patterns.patternMax()) + 1)
+        if not patterns.isPatternDefault(i)
+    ]}
+
+
+def handle_patterns_set(params: dict) -> dict:
+    """Set a previously populated pattern's name and color."""
+    maximum = min(10000, patterns.patternMax())
+    index, *_ = _metadata_args(params, maximum)
+    if patterns.isPatternDefault(index):
+        raise ValueError("Choose a populated pattern; use pattern preparation to create new ones")
+    return _metadata_edit(
+        params,
+        maximum,
+        patterns.getPatternName,
+        patterns.getPatternColor,
+        patterns.setPatternName,
+        patterns.setPatternColor,
+    )
+
+
+def handle_playlist_get_tracks() -> dict:
+    """List Playlist tracks that have a nonempty custom name."""
+    tracks = []
+    for i in range(1, min(500, playlist.trackCount()) + 1):
+        name = playlist.getTrackName(i)
+        if name and name != f"Track {i}":
+            tracks.append({"index": i, "name": name, "color": _hex(playlist.getTrackColor(i))})
+    return {"tracks": tracks}
+
+
+def handle_playlist_set_track(params: dict) -> dict:
+    """Set one existing Playlist track's display name and color."""
+    return _metadata_edit(
+        params,
+        min(500, playlist.trackCount()),
+        playlist.getTrackName,
+        playlist.getTrackColor,
+        playlist.setTrackName,
+        playlist.setTrackColor,
+    )
 
 
 def handle_mixer_set_stereo_sep(params: dict) -> dict:
@@ -860,10 +967,13 @@ def handle_plugins_get_name(params: dict) -> dict:
     slot_index = params.get("slot_index", -1)
     use_global = params.get("use_global", True)
 
+    # getPluginName's 3rd argument is userName, NOT useGlobalIndex:
+    # getPluginName(index, slotIndex, userName, useGlobalIndex).
+    # userName=True returns the name the user gave the channel/slot instead.
     if slot_index >= 0:
-        name = plugins.getPluginName(index, slot_index, True)
+        name = plugins.getPluginName(index, slot_index, False, True)
     else:
-        name = plugins.getPluginName(index, -1, use_global)
+        name = plugins.getPluginName(index, -1, False, use_global)
 
     return {"name": name}
 
@@ -994,10 +1104,10 @@ def handle_plugins_next_preset(params: dict) -> dict:
     use_global = params.get("use_global", True)
 
     if slot_index >= 0:
-        plugin_name = plugins.getPluginName(index, slot_index, True)
+        plugin_name = plugins.getPluginName(index, slot_index, False, True)
         plugins.nextPreset(index, slot_index, True)
     else:
-        plugin_name = plugins.getPluginName(index, -1, use_global)
+        plugin_name = plugins.getPluginName(index, -1, False, use_global)
         plugins.nextPreset(index, -1, use_global)
 
     return {"plugin_name": plugin_name}
@@ -1010,10 +1120,10 @@ def handle_plugins_prev_preset(params: dict) -> dict:
     use_global = params.get("use_global", True)
 
     if slot_index >= 0:
-        plugin_name = plugins.getPluginName(index, slot_index, True)
+        plugin_name = plugins.getPluginName(index, slot_index, False, True)
         plugins.prevPreset(index, slot_index, True)
     else:
-        plugin_name = plugins.getPluginName(index, -1, use_global)
+        plugin_name = plugins.getPluginName(index, -1, False, use_global)
         plugins.prevPreset(index, -1, use_global)
 
     return {"plugin_name": plugin_name}
@@ -1025,9 +1135,13 @@ def handle_plugins_get_color(params: dict) -> dict:
     slot_index = params.get("slot_index", -1)
     use_global = params.get("use_global", True)
 
+    # getColor's 3rd argument is the colour flag and its 4th is paramIndex
+    # (the stubs leave paramIndex out), NOT useGlobalIndex:
+    # getColor(index, slotIndex, flag, paramIndex, useGlobalIndex).
+    # useGlobalIndex is passed by name so it cannot land in paramIndex.
     if slot_index >= 0:
-        color = plugins.getColor(index, slot_index, True)
+        color = plugins.getColor(index, slot_index, midi.GC_BackgroundColor, useGlobalIndex=True)
     else:
-        color = plugins.getColor(index, -1, use_global)
+        color = plugins.getColor(index, -1, midi.GC_BackgroundColor, useGlobalIndex=use_global)
 
     return {"color": hex(color)}

@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -8,26 +7,6 @@ import pytest
 
 from fl_studio_mcp.tools.audio import measure, prepare_phrase, run, timing_plan
 from fl_studio_mcp.utils.midi_connection import MIDIConnection
-
-
-@pytest.fixture
-def controller(monkeypatch):
-    for name in (
-        "channels",
-        "midi",
-        "mixer",
-        "plugins",
-        "transport",
-        "patterns",
-        "playlist",
-        "general",
-    ):
-        monkeypatch.setitem(sys.modules, name, Mock())
-    path = Path(__file__).parents[1] / "fl_controller/device_FLStudioMCP.py"
-    spec = importlib.util.spec_from_file_location("controller", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_channel_api_argument_order(controller):
