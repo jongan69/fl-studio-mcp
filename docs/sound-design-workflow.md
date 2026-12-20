@@ -99,3 +99,36 @@ reopening a scratch project and rejecting the old token. Sytrus's exposed
 controls include modulation, unison, and filter LFO controls; this does not
 qualify the RM matrix cells, Convolver IR loading, or native automation clips.
 An editable native patch still needs to be loaded and its sound auditioned.
+
+
+## Verify a native same-note replacement
+
+`fl_verify_saved_note_transfer` compares one native 26.1.7.5421 pattern
+lane in two saved FLPs at the same PPQ. Specify each pattern ID and
+zero-based global channel ID. It compares all note bytes except the rack
+channel field, and reports a documented [MIDI import marker][notedata]
+difference separately. It does not treat changed note color, key, timing or
+velocity as an exact copy, or verify synth state or audible pitch.
+
+A 16-bar, 136-BPM test used the publisher-supplied MIDI from
+[Producer Space][producer]. We copied the two four-note lanes to two manually
+loaded 3x Osc instances, muted the placeholders, and programmed the live
+oscillator mix, pitch, panning and detune via guarded MCP edits. One source
+lane matched every non-routing byte; the other differed only in the MIDI
+import marker. The muted placeholders rendered to silence. The new layers
+and direct knobs persisted after reopening, and the stereo sum of the
+layer renders agreed with the Master within one PCM16 step.
+
+The first render revealed that matching FL note numbers did **not** match the
+required audible register. After tuning the oscillators down, a split
+native WAV showed the centered sub alternating 55 Hz and about 43.6 Hz.
+The detuned saw pair sat one octave above, ±5 cents and panned to
+different sides. The 1,245,176-frame in-context A/B used the native bounce
+with an explicit −11.49 dB replacement gain to match the removed bass RMS,
+then attenuation-only mix gains to compare at −17.31 LUFS. The true peak
+of the replacement mix was −4.84 dBTP. These checks qualify the editable
+notes-to-render workflow for this source, not unattended patch loading,
+artifact-free separation or listening approval.
+
+[notedata]: https://pyflp.readthedocs.io/en/latest/_modules/pyflp/pattern.html
+[producer]: https://producerspace.com/license

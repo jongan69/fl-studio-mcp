@@ -31,6 +31,7 @@ Image-Line. It is based on [Karl-Andres’s FL Studio MCP](https://github.com/ka
 | Route a parallel FX return | [Preview a native mixer send](docs/native-api-qualification.md#parallel-send-control) with exact level and unchanged direct Master paths. Save/reopen and split-track signal verified on Mac. |
 | Verify a native convolution return | [Preloaded Fruity Convolver](docs/native-api-qualification.md#preloaded-convolution-return) and a guarded parallel send; native splits prove unchanged dry, isolated tail, and a summed master. |
 | Blend a loaded mixer effect | Lists loaded insert effects and [changes one exact slot mix](docs/native-api-qualification.md#effect-slot-mix) with settled readback. Verified after reopening a scratch FLP. |
+| Verify a native same-note bass resynthesis | [Saved note-transfer check](docs/sound-design-workflow.md#verify-a-native-same-note-replacement) and split render proof for a centered sub and editable detuned saw pair. Instrument loading was manual. |
 | Edit a loaded native patch | Search exposed controls; preview exact changes, commit and verify readback. Verified 3x Osc and Sytrus values after saving/reopening in FL on Mac. |
 | Export a native scratch FLP | Verified local WAV render of a supported saved scratch project on macOS. Not a general export for active projects, arbitrary plugins, formats or platforms. |
 | Try sound-design variations | Renders tunable subs/saws/wubs and equal-length dry, ring-mod and convolution WAVs. The offline sounds are samples, not native presets or automation. |
