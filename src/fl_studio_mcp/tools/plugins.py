@@ -6,15 +6,71 @@ does not support loading new plugins programmatically.
 
 from __future__ import annotations
 
+import re
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from fastmcp import FastMCP
 
 
+@dataclass(frozen=True)
+class PatchParameter:
+    param_index: int
+    param_name: str
+    value: float
+
+
 def register_plugin_tools(mcp: FastMCP) -> None:
     """Register plugin control tools with the MCP server."""
     from fl_studio_mcp.utils.connection import get_connection
+
+    @mcp.tool()
+    def fl_find_plugin_controls(
+        plugin_index: int, query: str, slot_index: int = -1, limit: int = 12, offset: int = 0,
+    ) -> dict:
+        """Search a loaded plugin's exposed controls without returning its full parameter list."""
+        terms = re.findall(r"\w+", query.casefold())
+        if not terms or len(query) > 160 or not 1 <= limit <= 40 or not 0 <= offset <= 2048:
+            raise ValueError("Use a nonempty control name, limit 1–40, and offset 0–2048")
+        conn = get_connection()
+        args = {"index": plugin_index, "slot_index": slot_index, "use_global": True}
+        named = conn.send_command("plugins.getName", args)
+        counted = conn.send_command("plugins.getParamCount", args)
+        count = counted.get("count")
+        if named.get("error") or counted.get("error") or type(count) is not int or count <= 0:
+            return {"error": "Plugin or parameter count unavailable"}
+        scanned = min(count, 2048)
+        data = conn.send_command("plugins.getParams", {**args, "max_params": scanned})
+        if data.get("error"):
+            return data
+        # Name and unit strings are plugin-defined; exact index/name still needed to commit.
+        rows = [r for r in data.get("params", [])
+                if all(term in str(r.get("name", "")).casefold() for term in terms)]
+        after = offset + limit
+        return {"plugin": named.get("name"), "scanned": scanned, "param_count": count,
+                "matched": len(rows), "results": rows[offset:after],
+                "next_offset": after if after < len(rows) else None}
+
+    @mcp.tool()
+    def fl_edit_loaded_patch(
+        plugin_index: int,
+        plugin_name: str,
+        edits: list[PatchParameter],
+        slot_index: int = -1,
+        preview_token: str | None = None,
+    ) -> dict:
+        """Preview or commit 1–8 exact parameter changes on an existing FL plugin.
+
+        Omit the token to preview; repeat identical arguments with the returned
+        token to commit. Requires stopped transport. Verifies normalized readback
+        and attempts to restore original values if an edit fails. Never loads a plugin.
+        """
+        return get_connection().send_command("plugins.guardedEdit", {
+            "index": plugin_index, "plugin_name": plugin_name,
+            "slot_index": slot_index, "edits": [asdict(p) for p in edits],
+            "preview_token": preview_token,
+        })
 
     @mcp.tool()
     def fl_is_plugin_valid(

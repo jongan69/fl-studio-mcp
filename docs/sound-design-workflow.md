@@ -73,3 +73,29 @@ not emulate the filters, distortion, unison, or state of any VST.
 [osc]: https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/plugins/3x%20Osc.htm
 [sytrus]: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Sytrus.htm
 [convolver]: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Fruity%20Convolver.htm
+
+## Edit a loaded native patch without guessing its controls
+
+Use `fl_find_plugin_controls` (for example, search for `filter cutoff lfo speed`
+in a loaded Sytrus) to get exact control names, indices, normalized values, and
+FL's displayed units. Search returns a short page; on very large plugins the
+search is limited to the first 2,048 parameters.
+
+Use `fl_edit_loaded_patch` with the exact plugin name, channel or mixer slot,
+and one to eight parameter indices, names and values. With the transport
+stopped, the first call only previews. Repeat the same arguments with its
+short-lived token to apply. Changing the project invalidates the preview.
+Commit rechecks identity, mapping and values and verifies readback. If a
+plugin quantizes a requested value differently, the tool attempts to restore
+the original patch; stop and inspect if the reported outcome is unknown.
+To undo a successful edit deliberately, preview a new edit with the original
+values in the receipt. Do not use this workflow while swapping instances or
+patches outside the bridge. FL does not provide a persistent instance ID here.
+
+Verified in desktop FL Studio: disabling the second and third oscillator
+mixes to isolate the first oscillator in a fresh 3x Osc; changing Sytrus
+modulation X; independently reading back and restoring both; then saving and
+reopening a scratch project and rejecting the old token. Sytrus's exposed
+controls include modulation, unison, and filter LFO controls; this does not
+qualify the RM matrix cells, Convolver IR loading, or native automation clips.
+An editable native patch still needs to be loaded and its sound auditioned.

@@ -63,6 +63,7 @@ RESPONSE_FILE = SCRIPT_DIR / "mcp_response.json"
 # MIDI trigger note
 TRIGGER_NOTE = 127
 PROJECT_SESSION = str(time.time_ns())
+PLUGIN_PREVIEW = None
 
 
 def OnInit():
@@ -74,8 +75,9 @@ def OnInit():
 
 
 def _advance_project_session():
-    global PROJECT_SESSION
+    global PROJECT_SESSION, PLUGIN_PREVIEW
     PROJECT_SESSION = str(time.time_ns())
+    PLUGIN_PREVIEW = None
 
 
 def OnProjectLoad(status):
@@ -152,6 +154,8 @@ def write_response(response: dict):
 def dispatch_command(action: str, params: dict) -> dict:
     """Route command to appropriate handler and return result."""
 
+    if action == "plugins.guardedEdit":
+        return guarded_plugin_edit(params)
     if action == "channels.guardedGridEdit":
         return guarded_grid_edit(params)
     if action == "patterns.list":
@@ -945,6 +949,104 @@ def handle_channels_set_step_sequence(params: dict) -> dict:
 # =============================================================================
 # Plugin Handlers
 # =============================================================================
+
+
+def guarded_plugin_edit(params: dict) -> dict:
+    """Preview one loaded instance, then apply reviewed values with rollback."""
+    global PLUGIN_PREVIEW
+    index, slot = params["index"], params.get("slot_index", -1)
+    expected = params["plugin_name"]
+    requested = params["edits"]
+    token = params.get("preview_token")
+    if type(index) is not int or type(slot) is not int or slot < -1 or slot > 9:
+        raise ValueError("Invalid native plugin location")
+    target_count = mixer.trackCount() if slot >= 0 else channels.channelCount(True)
+    if not 0 <= index < target_count or not isinstance(expected, str) or not expected.strip():
+        raise ValueError("Provide a valid location and the exact native plugin name")
+    if not isinstance(requested, list) or not 1 <= len(requested) <= 8:
+        raise ValueError("Review one to eight parameters at a time")
+    edits, seen = [], set()
+    for row in requested:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid parameter edit")
+        pos, name, value = row.get("param_index"), row.get("param_name"), row.get("value")
+        if (
+            type(pos) is not int or pos < 0 or pos in seen
+            or not isinstance(name, str) or not name.strip()
+            or type(value) not in (int, float) or not 0 <= value <= 1
+        ):
+            raise ValueError("Use unique parameter indices, exact names and values from 0 to 1")
+        seen.add(pos)
+        edits.append((pos, name, value))
+
+    def inspect():
+        if not general.safeToEdit() or transport.isPlaying() or transport.isRecording():
+            raise ValueError("Stop playback and recording before inspecting a patch edit")
+        if (
+            not plugins.isValid(index, slot, True)
+            or plugins.getPluginName(index, slot, False, True) != expected
+        ):
+            raise ValueError("Plugin identity differs; no edit attempted")
+        count = plugins.getParamCount(index, slot, True)
+        target = (PROJECT_SESSION, general.getProjectTitle(),
+                  plugins.getPluginName(index, slot, True, True), count)
+        values = []
+        for pos, name, _ in edits:
+            if pos >= count or plugins.getParamName(pos, index, slot, True) != name:
+                raise ValueError("Parameter mapping differs; no edit attempted")
+            current = plugins.getParamValue(pos, index, slot, True)
+            if type(current) not in (int, float) or not 0 <= current <= 1:
+                raise ValueError("FL returned an unreadable normalized value")
+            values.append(current)
+        return target, values
+
+    target, before = inspect()
+    plan = (index, slot, expected, tuple(edits), target)
+    receipt = {"plugin": expected, "instance_name": target[2], "index": index, "slot_index": slot,
+               "project": target[1], "edits": [
+                   {"param_index": pos, "param_name": name, "before": val, "proposed": desired}
+                   for (pos, name, desired), val in zip(edits, before)
+               ]}
+    if token is None:
+        stamp = time.monotonic_ns()
+        token = f"{PROJECT_SESSION}.{stamp}"
+        PLUGIN_PREVIEW = (token, stamp, plan, before)
+        return {**receipt, "status": "preview", "preview_token": token, "expires_in_seconds": 120}
+    record = PLUGIN_PREVIEW
+    if not record or token != record[0]:
+        raise ValueError("Preview missing or already used")
+    PLUGIN_PREVIEW = None  # Consume even if the starting state has changed.
+    if time.monotonic_ns() - record[1] > 120_000_000_000 or plan != record[2] or before != record[3]:
+        raise ValueError("Preview expired or starting state changed; no parameters written")
+    desired = [row[2] for row in edits]
+    changed = [i for i, (old, new) in enumerate(zip(before, desired)) if abs(old - new) > 1e-5]
+    if not changed:
+        return {**receipt, "status": "verified_no_change", "observed": before}
+    attempted = []
+    try:
+        for i in changed:
+            attempted.append(i)
+            plugins.setParamValue(desired[i], edits[i][0], index, slot, midi.PIM_None, True)
+        now_target, observed = inspect()
+        if now_target != target or any(abs(v - x) > 1e-5 for v, x in zip(observed, desired)):
+            raise RuntimeError("Plugin readback differs from reviewed values")
+    except Exception:
+        try:
+            current, _ = inspect()
+            if current != target:
+                raise RuntimeError("Plugin target changed; do not write rollback")
+            for i in reversed(attempted):
+                plugins.setParamValue(before[i], edits[i][0], index, slot, midi.PIM_None, True)
+            current, observed = inspect()
+            restored = current == target and all(
+                abs(v - x) <= 1e-5 for v, x in zip(observed, before)
+            )
+        except Exception:
+            observed, restored = None, False
+        return {**receipt, "error": "Patch write did not match verified readback",
+                "status": "rollback_verified" if restored else "outcome_unknown",
+                "observed": observed}
+    return {**receipt, "status": "verified", "observed": observed}
 
 
 def handle_plugins_is_valid(params: dict) -> dict:
