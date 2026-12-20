@@ -137,3 +137,21 @@ it found pattern 1 populated but no placed clips. That is an editable MIDI
 import, not a production-ready 64-bar Playlist. The read-only check accepts
 the observed redundant tick-zero 4/4 marker. Existing write tools retain
 their stricter project checks.
+
+### Export independently editable MIDI sections
+
+Run `fl_export_marked_midi_sections` on a note-only type-1 MIDI export with
+bar-aligned section markers, fixed tempo and 4/4. Use a new folder. It makes
+one MIDI file per section, with local notes starting at beat zero as
+applicable, and writes exact Playlist bar numbers to `arrangement.json`.
+If a note spans a marker, its two sections stay together by default so the
+note is not retriggered; `merge_sustains=false` refuses that split instead.
+Tempo changes, ambiguous overlaps, and controller or patch data are rejected.
+
+On the 128 BPM Afterimage score, the tool reproduced all 909 original note
+events (paired start and release) across seven files, five named parts and 64
+bars. The intended placements are bars 1, 9, 17, 25, 33, 49, and 57. Use the
+per-track note counts to distinguish intentional empty lanes from missing
+imports. Keep the same instrument for each role. The bundle verifies original
+note performance when the sections are placed at those offsets, not that FL
+has actually imported or placed them, or preserved each host track mapping.
