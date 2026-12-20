@@ -37,6 +37,7 @@ from fl_studio_mcp.tools.genre_blend import register_genre_tools
 from fl_studio_mcp.tools.native_export import export_saved_scratch
 from fl_studio_mcp.tools.playlist import inspect_saved_playlist, move_audio_clip, relink_audio_clip
 from fl_studio_mcp.tools.remix import register_remix_tools
+from fl_studio_mcp.tools.ring_proof import verify_ring_mod_render
 from fl_studio_mcp.tools.sound_design import preview_sound_chain
 from fl_studio_mcp.tools.synth_voice import export_synth_voice
 from fl_studio_mcp.utils.connection import get_connection, reset_connection
@@ -236,6 +237,7 @@ register_remix_tools(mcp)
 mcp.tool(name="fl_insert_saved_audio_clip")(insert_saved_audio_clip)
 mcp.tool(name="fl_insert_saved_audio_clips")(insert_saved_audio_clips)
 mcp.tool(name="fl_verify_saved_note_transfer")(verify_saved_note_transfer)
+mcp.tool(name="fl_verify_ring_mod_render")(verify_ring_mod_render)
 mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_export_synth_voice")(export_synth_voice)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)
