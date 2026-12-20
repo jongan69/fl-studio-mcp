@@ -38,3 +38,38 @@ FX send, save/reopen with the same state, and a verified render. Check loudness
 matched A/B, leave the dry layer untouched, and flag missing presets or unknown
 plugin state rather than guessing. Do not call the workflow native until that
 instrument, routing and state have been read back from FL.
+
+## Build an original instrument from separate layers
+
+`fl_export_synth_voice` writes a new 48 kHz, 24-bit WAV with a precise
+MIDI root, beat-based duration, and attack/release. Choose `sub`, `saw` or
+`wub`, or supply a stack of one to four sine, saw, square or triangle
+oscillators with individual levels, semitone offsets, cents and pan. The wub
+moves upper harmonics at a chosen beat division rather than applying a volume
+gate. Use the manifest-like tool result to recreate the exact voice later.
+
+1. Start with a centered sine sub (e.g., MIDI 33 = 55 Hz) and verify it in mono.
+2. Put the moving layer one octave up to start (e.g., MIDI 45), then try a
+   one-beat or half-beat wobble. Compare while keeping key and duration fixed.
+3. Use the dry/ring/convolution tool on a separate glitch or percussion texture.
+   Keep the sub out of the convolution send while shaping the upper layer.
+4. In FL, load the samples in separate Sampler channels and explicitly set the
+   root note to match the MIDI number from the receipt. Audition the same
+   note and check the pitch before writing the full line.
+
+The following are Image-Line alternatives for building the same functions as
+editable synthesis inside FL. The interview names methods, not these plugins.
+
+| Goal | Native starting point |
+| --- | --- |
+| Mono sub or detuned saw | [3x Osc][osc], with a sine sub in its own channel and two detuned saw voices in another. |
+| Synthesized ring-mod bass | [Sytrus][sytrus] RM matrix, with only the intended carrier routed to the output. A stock operator is not the same as the artist's sampled input. |
+| Convolution on texture | [Fruity Convolver][convolver] on a separate texture send, with an owned impulse response and the direct signal left intact. |
+
+This tool bakes the oscillator stack into a sample. It does not load the plugins
+listed above or create a native automation clip, and the oscillator model does
+not emulate the filters, distortion, unison, or state of any VST.
+
+[osc]: https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/plugins/3x%20Osc.htm
+[sytrus]: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Sytrus.htm
+[convolver]: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/Fruity%20Convolver.htm
