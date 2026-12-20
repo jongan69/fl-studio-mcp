@@ -64,6 +64,7 @@ RESPONSE_FILE = SCRIPT_DIR / "mcp_response.json"
 TRIGGER_NOTE = 127
 PROJECT_SESSION = str(time.time_ns())
 PLUGIN_PREVIEW = None
+SEND_PREVIEW = None
 
 
 def OnInit():
@@ -75,9 +76,10 @@ def OnInit():
 
 
 def _advance_project_session():
-    global PROJECT_SESSION, PLUGIN_PREVIEW
+    global PROJECT_SESSION, PLUGIN_PREVIEW, SEND_PREVIEW
     PROJECT_SESSION = str(time.time_ns())
     PLUGIN_PREVIEW = None
+    SEND_PREVIEW = None
 
 
 def OnProjectLoad(status):
@@ -154,6 +156,8 @@ def write_response(response: dict):
 def dispatch_command(action: str, params: dict) -> dict:
     """Route command to appropriate handler and return result."""
 
+    if action == "mixer.guardedParallelSend":
+        return guarded_parallel_send(params)
     if action == "plugins.guardedEdit":
         return guarded_plugin_edit(params)
     if action == "channels.guardedGridEdit":
@@ -949,6 +953,118 @@ def handle_channels_set_step_sequence(params: dict) -> dict:
 # =============================================================================
 # Plugin Handlers
 # =============================================================================
+
+
+def guarded_parallel_send(params: dict) -> dict:
+    """Set one ordinary parallel send, preserving both direct Master paths."""
+    global SEND_PREVIEW
+    src, dst = params["source"], params["destination"]
+    source_name, destination_name = params["source_name"], params["destination_name"]
+    enabled, level = params["enabled"], params.get("level")
+    token = params.get("preview_token")
+    if (
+        type(src) is not int or type(dst) is not int or src == dst
+        or not (1 <= src < mixer.trackCount() and 1 <= dst < mixer.trackCount())
+        or not all(isinstance(x, str) and x.strip() for x in (source_name, destination_name))
+        or type(enabled) is not bool
+        or (enabled and (type(level) not in (float, int) or not 0 < level <= 1))
+        or (not enabled and level is not None)
+    ):
+        raise ValueError("Use two different named inserts and a nonzero send level up to 1")
+    getter = getattr(mixer, "getRouteToLevel", None)
+    setter = getattr(mixer, "setRouteToLevel", None)
+    if not callable(getter) or not callable(setter):
+        raise ValueError("This FL host does not expose mixer send levels (API 36+)")
+
+    def inspect():
+        if not general.safeToEdit() or transport.isPlaying() or transport.isRecording():
+            raise ValueError("Stop FL playback and recording before a send edit")
+        if (mixer.getTrackName(src), mixer.getTrackName(dst)) != (source_name, destination_name):
+            raise ValueError("Mixer insert names no longer match")
+        main_flags = tuple(bool(mixer.getRouteSendActive(i, 0)) for i in (src, dst))
+        if not all(main_flags):
+            raise ValueError("Both inserts must already have independent direct Master routes")
+        # Track volumes use a different fader scale; read the levels of the actual route edges.
+        dry = tuple(getter(i, 0) for i in (src, dst))
+        active = bool(mixer.getRouteSendActive(src, dst))
+        amount = getter(src, dst) if active else None
+        levels = (*dry, amount) if active else dry
+        if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in levels):
+            raise ValueError("FL sent an unreadable route level")
+        return dry, (active, amount)
+
+    def feedback():
+        stack, seen = [dst], set()
+        while stack:
+            track = stack.pop()
+            if track == src:
+                raise ValueError("Parallel send would create a feedback loop")
+            if track not in seen:
+                seen.add(track)
+                stack.extend(
+                    i for i in range(mixer.trackCount())
+                    if i != track and mixer.getRouteSendActive(track, i)
+                )
+
+    def apply(state):
+        on, target_level = state
+        current = bool(mixer.getRouteSendActive(src, dst))
+        if on:
+            feedback()
+        if current != on:
+            mixer.setRouteTo(src, dst, int(on), True)
+        if on:
+            setter(src, dst, target_level)
+
+    def matches(observed, wanted):
+        a, b = observed[1], wanted[1]
+        return observed[0] == wanted[0] and (
+            a is b if a is None or b is None else abs(a - b) <= 1e-4
+        )
+
+    dry, before = inspect()
+    if enabled:
+        feedback()
+    requested = enabled, level
+    plan = PROJECT_SESSION, src, dst, source_name, destination_name, dry, before, requested
+    receipt = {
+        "source": src, "destination": dst, "source_name": source_name,
+        "destination_name": destination_name, "before": before, "proposed": requested,
+        "direct_master_levels": dry,
+    }
+    if token is None:
+        stamp = time.monotonic_ns()
+        token = f"send.{PROJECT_SESSION}.{stamp}"
+        SEND_PREVIEW = token, stamp, plan
+        return {**receipt, "status": "preview", "preview_token": token, "expires_in_seconds": 120}
+    saved = SEND_PREVIEW
+    if not saved or token != saved[0]:
+        raise ValueError("Send preview missing or already used")
+    SEND_PREVIEW = None
+    if saved[2] != plan or time.monotonic_ns() - saved[1] > 120_000_000_000:
+        raise ValueError("Send preview expired or routing changed; no write attempted")
+    if matches(before, requested):
+        return {**receipt, "status": "verified_no_change", "observed": before}
+    try:
+        apply(requested)
+        now_dry, after = inspect()
+        if now_dry != dry or not matches(after, requested):
+            raise RuntimeError("Send readback differs from requested route")
+    except Exception:
+        try:
+            if inspect()[0] != dry:
+                raise RuntimeError("Unexpected change to dry routing")
+            apply(before)
+            now_dry, after = inspect()
+            rolled_back = now_dry == dry and matches(after, before)
+        except Exception:
+            after, rolled_back = None, False
+        return {
+            **receipt, "error": "Send write did not match readback",
+            "status": "rollback_verified" if rolled_back else "outcome_unknown",
+            "observed": after,
+        }
+    return {**receipt, "status": "verified", "observed": after}
 
 
 def guarded_plugin_edit(params: dict) -> dict:
