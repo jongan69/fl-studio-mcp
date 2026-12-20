@@ -14,6 +14,7 @@ Communication flow:
 from __future__ import annotations
 
 import json
+import os
 import platform
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +27,16 @@ if TYPE_CHECKING:
 
 def _get_fl_scripts_dir() -> Path:
     """Get the FL Studio Piano Roll scripts directory."""
+    if os.environ.get("FL_MCP_HARDWARE_DIR"):
+        from fl_studio_mcp.utils.midi_connection import _get_fl_hardware_dir
+
+        hardware = _get_fl_hardware_dir()
+        if hardware.name != "FLStudioMCP" or hardware.parent.name != "Hardware":
+            raise ValueError("Custom mailbox must be FL's Settings/Hardware/FLStudioMCP directory")
+        scripts = hardware.parents[1] / "Piano roll scripts"
+        if not (scripts / "ComposeWithLLM.pyscript").is_file():
+            raise ValueError("Install the piano script in the same FL Settings directory")
+        return scripts
     system = platform.system()
 
     if system in ("Darwin", "Windows"):
@@ -129,7 +140,7 @@ def register_piano_roll_tools(mcp: FastMCP) -> None:
     def fl_send_notes(
         notes: list[dict],
         mode: str = "add",
-        auto_trigger: bool = True
+        auto_trigger: bool = False
     ) -> str:
         """Add or replace notes in the FL Studio piano roll.
 
@@ -198,7 +209,7 @@ def register_piano_roll_tools(mcp: FastMCP) -> None:
         time: float = 0,
         duration: float = 1.0,
         velocity: float = 0.8,
-        auto_trigger: bool = True
+        auto_trigger: bool = False
     ) -> str:
         """Add a chord (multiple simultaneous notes) to the FL Studio piano roll.
 
@@ -243,7 +254,7 @@ def register_piano_roll_tools(mcp: FastMCP) -> None:
     @mcp.tool()
     def fl_delete_notes(
         notes: list[dict],
-        auto_trigger: bool = True
+        auto_trigger: bool = False
     ) -> str:
         """Delete specific notes from the FL Studio piano roll.
 
@@ -269,7 +280,7 @@ def register_piano_roll_tools(mcp: FastMCP) -> None:
         return f"Queued deletion of {len(notes)} note(s).{trigger_info}"
 
     @mcp.tool()
-    def fl_clear_piano_roll(auto_trigger: bool = True) -> str:
+    def fl_clear_piano_roll(auto_trigger: bool = False) -> str:
         """Clear all notes from the FL Studio piano roll.
 
         Args:

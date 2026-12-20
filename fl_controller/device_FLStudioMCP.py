@@ -21,14 +21,18 @@ Communication flow:
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 # FL Studio API modules (available when running inside FL Studio)
 import channels
+import general
 import midi
 import mixer
 import plugins
 import transport
+import patterns
+import playlist
 
 
 def _get_script_dir() -> Path:
@@ -58,13 +62,25 @@ RESPONSE_FILE = SCRIPT_DIR / "mcp_response.json"
 
 # MIDI trigger note
 TRIGGER_NOTE = 127
+PROJECT_SESSION = str(time.time_ns())
 
 
 def OnInit():
     """Called when the script is loaded."""
+    _advance_project_session()
     print("FL Studio MCP Controller initialized")
     print(f"Command file: {COMMAND_FILE}")
     print(f"Response file: {RESPONSE_FILE}")
+
+
+def _advance_project_session():
+    global PROJECT_SESSION
+    PROJECT_SESSION = str(time.time_ns())
+
+
+def OnProjectLoad(status):
+    """Invalidate mutation previews on any FL project load phase."""
+    _advance_project_session()
 
 
 def OnDeInit():
@@ -88,6 +104,7 @@ def OnIdle():
 def execute_pending_command():
     """Read command from JSON file, execute it, and write response."""
     response = {"success": False, "error": None}
+    request_id = None
 
     try:
         # Read command file
@@ -99,25 +116,35 @@ def execute_pending_command():
         command_text = COMMAND_FILE.read_text()
         command = json.loads(command_text)
 
+        request_id = command.get("request_id")
+        if request_id and request_id == getattr(execute_pending_command, "last_id", None):
+            write_response(execute_pending_command.last_response)
+            return
         action = command.get("action", "")
         params = command.get("params", {})
 
         # Execute command and get result
         result = dispatch_command(action, params)
-        response = {"success": True, **result}
+        response = {"success": not bool(result.get("error")), **result}
 
     except json.JSONDecodeError as e:
         response["error"] = f"Invalid JSON in command file: {e}"
     except Exception as e:
         response["error"] = f"Error executing command: {e}"
 
+    response["request_id"] = request_id
+    if request_id:
+        execute_pending_command.last_id = request_id
+        execute_pending_command.last_response = response
     write_response(response)
 
 
 def write_response(response: dict):
     """Write response to JSON file."""
     try:
-        RESPONSE_FILE.write_text(json.dumps(response, indent=2))
+        # FL 26 embedded Python rejects os.replace. Reader retries partial JSON
+        # and accepts only matching request IDs while holding the mailbox lock.
+        RESPONSE_FILE.write_text(json.dumps(response), encoding="utf-8")
     except Exception as e:
         print(f"Error writing response: {e}")
 
@@ -125,6 +152,62 @@ def write_response(response: dict):
 def dispatch_command(action: str, params: dict) -> dict:
     """Route command to appropriate handler and return result."""
 
+    if action == "channels.guardedGridEdit":
+        return guarded_grid_edit(params)
+    if action == "patterns.list":
+        return {"selected": patterns.patternNumber(), "patterns": [
+            {"index": i, "name": patterns.getPatternName(i)}
+            for i in range(1, patterns.patternCount() + 1)]}
+    if action == "mixer.setRoute":
+        src, dst = int(params["source"]), int(params["destination"])
+        if src == dst or not (1 <= src < mixer.trackCount() and 0 <= dst < mixer.trackCount()):
+            raise ValueError("Invalid route: source must be an insert and differ from destination")
+        # Refuse a new edge if it would form a direct or indirect feedback loop.
+        pending, visited = ([dst] if params.get("enabled", True) else []), set()
+        while pending:
+            current = pending.pop()
+            if current == src:
+                raise ValueError("Routing would create a feedback loop")
+            if current in visited:
+                continue
+            visited.add(current)
+            pending.extend(i for i in range(mixer.trackCount())
+                           if i != current and mixer.getRouteSendActive(current, i))
+        enabled = bool(params.get("enabled", True))
+        mixer.setRouteTo(src, dst, int(enabled), True)
+        return {"source": src, "destination": dst,
+                "enabled": bool(mixer.getRouteSendActive(src, dst))}
+    # Local, documented API additions for the Cold Truth rebuild.
+    if action == "transport.getTempo":
+        return {"bpm": mixer.getCurrentTempo() / 1000.0}
+    if action == "transport.setTempo":
+        bpm = float(params["bpm"])
+        if not 40 <= bpm <= 240:
+            raise ValueError("Tempo must be between 40 and 240 BPM")
+        mixer.setCurrentTempo(round(bpm * 1000))
+        return {"bpm": mixer.getCurrentTempo() / 1000.0}
+    if action == "patterns.prepare":
+        index = int(params["index"])
+        if not 1 <= index <= 128:
+            raise ValueError("Pattern index out of setup range")
+        patterns.jumpToPattern(index)
+        patterns.setPatternName(index, str(params["name"]))
+        return {"index": patterns.patternNumber(), "name": patterns.getPatternName(index)}
+    if action == "patterns.select":
+        patterns.jumpToPattern(int(params["index"]))
+        return {"index": patterns.patternNumber(), "name": patterns.getPatternName(patterns.patternNumber())}
+    if action == "mixer.setupRebuildRouting":
+        if channels.getChannelName(0, True) != "KICK - HOUSE ANCHOR":
+            raise ValueError("Dedicated rebuild template required")
+        routes = [(i, 13) for i in [1,2,3,4]] + [(i, 14) for i in [5,6,9,10,11,12]] + [(i, 15) for i in [7,8]]
+        for src, dst in routes:
+            mixer.setRouteTo(src, dst, 1, True)
+            mixer.setRouteTo(src, 0, 0, True)
+        return {"routes": [{"source": src, "bus": dst, "bus_active": mixer.getRouteSendActive(src,dst), "direct_to_master": mixer.getRouteSendActive(src,0)} for src,dst in routes]}
+    if action == "channels.showEditor":
+        index = int(params["index"])
+        channels.showEditor(index, 1, True)
+        return {"index": index, "name": channels.getChannelName(index, True)}
     # Transport commands
     if action == "transport.start":
         return handle_transport_start()
@@ -466,7 +549,7 @@ def handle_channels_get_info(params: dict) -> dict:
         "index": index,
         "name": channels.getChannelName(index, use_global),
         "color": hex(channels.getChannelColor(index, use_global)),
-        "volume": channels.getChannelVolume(index, use_global),
+        "volume": channels.getChannelVolume(index, 0, use_global),
         "pan": channels.getChannelPan(index, use_global),
         "pitch": channels.getChannelPitch(index, useGlobalIndex=use_global),
         "is_muted": channels.isChannelMuted(index, use_global) == 1,
@@ -504,7 +587,7 @@ def handle_channels_get_selected() -> dict:
         "channel": {
             "index": index,
             "name": channels.getChannelName(index, True),
-            "volume": channels.getChannelVolume(index, True),
+            "volume": channels.getChannelVolume(index, 0, True),
             "pan": channels.getChannelPan(index, True),
             "is_muted": channels.isChannelMuted(index, True) == 1,
             "is_solo": channels.isChannelSolo(index, True) == 1,
@@ -544,9 +627,9 @@ def handle_channels_set_volume(params: dict) -> dict:
     """Set channel volume."""
     index = params.get("index", 0)
     volume = params.get("volume", 0.8)
-    channels.setChannelVolume(index, volume, True)
+    channels.setChannelVolume(index, volume, 0, True)
     return {
-        "volume": channels.getChannelVolume(index, True),
+        "volume": channels.getChannelVolume(index, 0, True),
         "channel_name": channels.getChannelName(index, True),
     }
 
@@ -555,7 +638,7 @@ def handle_channels_set_pan(params: dict) -> dict:
     """Set channel pan."""
     index = params.get("index", 0)
     pan = params.get("pan", 0.0)
-    channels.setChannelPan(index, pan, True)
+    channels.setChannelPan(index, pan, 0, True)
     return {
         "pan": channels.getChannelPan(index, True),
         "channel_name": channels.getChannelName(index, True),
@@ -628,6 +711,81 @@ def handle_channels_route_to_mixer(params: dict) -> dict:
 # =============================================================================
 # Step Sequencer Handlers
 # =============================================================================
+
+
+def guarded_grid_edit(params: dict) -> dict:
+    """Guard a bounded, first-bar drum edit from stale selection and lost replies."""
+    pattern = params["pattern"]
+    channel = params["channel"]
+    positions = params["positions"]
+    values = params["values"]
+    expected = params.get("expected_before")
+    dry_run = params.get("dry_run", True)
+    if (
+        type(pattern) is not int or pattern < 1
+        or type(channel) is not int or not 0 <= channel < channels.channelCount(True)
+        or not isinstance(positions, list) or not 1 <= len(positions) <= 16
+        or any(type(x) is not int or not 0 <= x < 16 for x in positions)
+        or len(set(positions)) != len(positions)
+        or not isinstance(values, list) or len(values) != len(positions)
+        or any(type(x) is not bool for x in values)
+        or type(dry_run) is not bool
+    ):
+        raise ValueError("Invalid first-bar grid edit")
+    target = (pattern, params["pattern_name"], channel, params["channel_name"])
+    if any(not isinstance(x, str) or not x for x in (target[1], target[3])):
+        raise ValueError("Supply exact nonempty pattern and channel names")
+
+    def validate_target():
+        if not general.safeToEdit() or transport.isPlaying() or transport.isRecording():
+            raise ValueError("Stop FL playback and recording before applying a grid edit")
+        if (
+            patterns.patternNumber() != pattern
+            or patterns.getPatternName(pattern) != target[1]
+            or channels.getChannelName(channel, True) != target[3]
+        ):
+            raise ValueError("Target changed; inspect the open project before applying")
+
+    def read_steps():
+        raw = [channels.getGridBit(channel, p, True) for p in positions]
+        if any(v not in (0, 1) for v in raw):
+            raise RuntimeError("FL returned an unreadable grid position")
+        return [bool(v) for v in raw]
+
+    validate_target()
+    before = read_steps()
+    receipt = {"pattern": pattern, "pattern_name": target[1], "channel": channel,
+               "channel_name": target[3], "positions": positions, "before": before, "planned": values,
+               "project_session": PROJECT_SESSION, "project_title": general.getProjectTitle()}
+    if dry_run:
+        return {**receipt, "status": "preview", "after": before}
+    if (
+        params.get("project_session") != PROJECT_SESSION
+        or not isinstance(expected, list) or any(type(x) is not bool for x in expected)
+        or expected != before
+    ):
+        raise ValueError("Grid changed or preview missing; no steps were written")
+    if before == values:
+        return {**receipt, "status": "verified_no_change", "after": before}
+    try:
+        for p, old, new in zip(positions, before, values):
+            if old != new:
+                channels.setGridBit(channel, p, int(new), True)
+        validate_target()
+        after = read_steps()
+        if after != values:
+            raise RuntimeError("Grid readback differs from plan")
+    except Exception:
+        try:
+            validate_target()
+            for p, old in zip(positions, before):
+                channels.setGridBit(channel, p, int(old), True)
+            restored = read_steps() == before
+        except Exception:
+            restored = False
+        return {**receipt, "error": "Edit failed; inspect FL before another write",
+                "status": "rollback_verified" if restored else "outcome_unknown"}
+    return {**receipt, "status": "verified", "after": after}
 
 
 def handle_channels_get_grid_bit(params: dict) -> dict:

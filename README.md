@@ -1,3 +1,7 @@
+> **Production fork:** See [PRODUCTION.md](PRODUCTION.md) for tested features, installation,
+> FL 2026 compatibility, and remaining limitations. This is an alpha bridge, not
+> an autonomous mastering or complete DAW replacement. Upstream documentation follows.
+
 # FL Studio MCP Server
 
 **Control FL Studio with plain language.** An MCP (Model Context Protocol) server that lets AI assistants drive FL Studio through MIDI communication and Piano Roll scripts — compose melodies, adjust mixes, and automate plugins without touching the mouse.
@@ -535,3 +539,13 @@ Just a heads-up: this project doesn't have a proper test suite, CI, or review pr
 ## License
 
 MIT
+
+
+## Remix workbench
+
+An FL Studio assistant can now inspect and move an **existing Audio Clip** to an
+exact bar in a new FLP copy. This narrow adapter was opened, saved, and reopened
+in FL Studio 26.1.7 on macOS. It does not add new audio channels or overwrite
+the source project. See [the production guide](PRODUCTION.md#remix-workbench) for the safe
+stem-to-Playlist workflow and [the feature audit](docs/remix-capability-audit.md)
+for what is verified versus still missing.
