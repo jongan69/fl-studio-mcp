@@ -187,7 +187,7 @@ or pitch automation rather than a fixed frequency. Do not supply
 `carrier_hz` at the same time. The dry, ring-only and convolution-blend
 previews remain separate, and the receipt binds both the carrier and IR.
 
-A compact MCP proof used the isolated native 3x Osc saw from the Trance 005
+A local MCP proof used the isolated native 3x Osc saw from the Trance 005
 qualification and an original glitch texture. Changing only the three-tap
 IR produced two different FX bounces, with byte-identical dry and ring
 stages. Playback copies both measured −25.29 LUFS and −2.36 dBTP. The carrier
