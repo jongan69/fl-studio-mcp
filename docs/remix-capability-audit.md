@@ -34,8 +34,9 @@ were not executed. Features are not a cross-machine reliability or audio-quality
    usable edit, incorrect writes, reopen accuracy, and recovery. No superiority
    claim based on tool count or synthetic fixtures.
 
-No upstream code, audio, model weights or bundled FL assets were incorporated by
-this workbench implementation. The repair applies the researched controller
+The Playlist event-storage framing was adapted from Geezoria’s FLP parser at the
+revision above; see [the retained MIT notice](third-party/geezoria-FLStudioMCP-MIT.txt).
+No upstream audio, model weights or FL stock assets ship here. The repair applies the researched controller
 assignment convention to our existing script. The CLI wrapper follows [Image-Line’s command-line export documentation](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/fformats_save_export.htm).
 
 
