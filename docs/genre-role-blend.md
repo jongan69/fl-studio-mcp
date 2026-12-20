@@ -155,3 +155,19 @@ per-track note counts to distinguish intentional empty lanes from missing
 imports. Keep the same instrument for each role. The bundle verifies original
 note performance when the sections are placed at those offsets, not that FL
 has actually imported or placed them, or preserved each host track mapping.
+
+### Place imported native patterns (offline qualification)
+
+`fl_place_saved_note_patterns` previews one to 24 already populated, unplaced
+native note patterns against a separate neutral native Pattern Clip donor.
+Provide each pattern ID, one-based start bar, bar count, and Playlist track.
+The tool rejects an occupied range, duplicate placement of a pattern, and any
+placement shorter than its final note. Only the Playlist event changes in
+the new sibling FLP; mixer settings, markers, and all note events stay intact.
+
+An offline MCP proof placed Afterimage's existing pattern 1 at bar 1 on track
+1, for 24,576 project ticks (64 bars at 96 PPQ). The saved file re-parsed with
+all 909 note events intact and no unplaced note pattern. It is still **one**
+continuous native pattern. The section MIDI pack can supply separate patterns
+once imported. This proof does not qualify native reopen, audio playback, or
+automatic creation of new patterns and plugin assignments.

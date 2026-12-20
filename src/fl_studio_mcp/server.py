@@ -39,6 +39,7 @@ from fl_studio_mcp.tools.convolver_automation import create_saved_convolver_wet_
 from fl_studio_mcp.tools.convolver_link import relink_saved_convolver_impulse
 from fl_studio_mcp.tools.impulse_proof import verify_custom_impulse_ab
 from fl_studio_mcp.tools.native_export import export_saved_scratch
+from fl_studio_mcp.tools.pattern_placement import place_saved_note_patterns
 from fl_studio_mcp.tools.playlist import inspect_saved_playlist, move_audio_clip, relink_audio_clip
 from fl_studio_mcp.tools.portable_audio import (
     inspect_portable_audio_copy,
@@ -253,6 +254,8 @@ mcp.tool(name="fl_set_saved_automation_end")(set_saved_automation_end)
 mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_export_synth_voice")(export_synth_voice)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)
+mcp.tool(name="fl_place_saved_note_patterns")(place_saved_note_patterns)
+
 mcp.tool(name="fl_relink_saved_audio_clip")(relink_audio_clip)
 mcp.tool(name="fl_inspect_saved_playlist")(inspect_saved_playlist)
 mcp.tool(name="fl_inspect_portable_audio_copy")(inspect_portable_audio_copy)
