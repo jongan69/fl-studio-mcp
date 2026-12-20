@@ -177,7 +177,11 @@ apply. An MCP run on the 15.24-second authored house fixture preserved
 672,000 stereo frames and achieved 29.60 dB reconstruction SNR. Standard
 versus fine-tuned SI-SDR was 19.86/20.47 vocals, 23.06/23.47 drums,
 25.75/25.84 bass, and 9.98/10.49 other. The small differences on one synthetic
-fixture are not a reason to change defaults. Compare isolation and
+fixture are not a reason to change defaults. A separate full-length local run
+of the same model bag on the authorized trance demo preserved 5,603,294
+stereo frames and reached 20.58 dB reconstruction SNR (near the 20 dB floor).
+Wet-vocal SI-SDR rose from 5.30 to 5.50 dB; the change is modest and the vocal
+still is not transparently isolated. Compare isolation and
 in-context removal before choosing it;
 fine-tuning is not a guarantee of better EDM stems. Defaults are unchanged.
 
