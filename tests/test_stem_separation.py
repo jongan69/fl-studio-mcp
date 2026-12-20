@@ -150,3 +150,55 @@ def test_demucs_bundle_honors_shared_reconstruction_contract(project, monkeypatc
     assert receipt["model_name"] == stem.DEMUCS_MODEL
     assert receipt["backend"] == "demucs==4.1.0"
     assert receipt["technical"]["reconstruction_exact"]
+
+
+def test_fine_tuned_requires_every_checkpoint_before_worker(tmp_path, monkeypatch):
+    exe = tmp_path / "python"
+    exe.touch()
+    exe.chmod(0o700)
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    pin = {}
+    for i, name in enumerate(stem.DEMUCS_FT_MODELS):
+        data = bytes([i]) * 300
+        (weights / name).write_bytes(data)
+        pin[name] = hashlib.sha256(data).hexdigest()
+    monkeypatch.setattr(stem, "DEMUCS_FT_MODELS", pin)
+    monkeypatch.setenv("FL_MCP_DEMUCS_PYTHON", str(exe))
+    monkeypatch.setenv("FL_MCP_DEMUCS_MODEL_DIR", str(weights))
+    dirs = tmp_path / "bad", tmp_path / "good"
+    for stage in dirs:
+        stage.mkdir()
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        assert argv[:2] == [str(exe), "-I"] and kwargs["timeout"] == 600
+        snapshots = Path(argv[3])
+        assert set(p.name for p in snapshots.iterdir()) == set(pin)
+        return subprocess.CompletedProcess(argv, 0, stderr=b"")
+
+    monkeypatch.setattr(stem.subprocess, "run", fake_run)
+    last = weights / list(pin)[-1]
+    original = last.read_bytes()
+    last.write_bytes(b"not approved")
+    with pytest.raises(RuntimeError, match="digest mismatch"):
+        stem._demucs_infer(Path("/source.wav"), tmp_path, dirs[0], fine_tuned=True)
+    assert not calls
+    last.write_bytes(original)
+    stem._demucs_infer(Path("/source.wav"), tmp_path, dirs[1], fine_tuned=True)
+    assert len(calls) == 1
+
+
+def test_fine_tuned_receipt_lists_all_approved_checkpoints(project, monkeypatch):
+    def fake(src, stage, scratch, *, fine_tuned):
+        assert fine_tuned
+        fake_infer(None, None, src, stage)
+
+    monkeypatch.setattr(stem, "_demucs_infer", fake)
+    src, out = project
+    receipt = stem.separate_stems(str(src), str(out), "htdemucs_ft")
+    assert receipt["model_name"] == "htdemucs_ft"
+    assert receipt["checkpoint_sha256"] == stem.DEMUCS_FT_MODELS
+    assert receipt["model_sha256_scope"] == "canonical checkpoint manifest"
+    assert receipt["technical"]["reconstruction_exact"]

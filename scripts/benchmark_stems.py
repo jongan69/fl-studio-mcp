@@ -12,10 +12,13 @@ from time import monotonic
 from fl_studio_mcp.tools.stem_audition import score_stem_isolation
 from fl_studio_mcp.tools.stem_separation import ROLES, _sha256, _validate, separate_stems
 
-MODELS = ("spleeter", "htdemucs")
+DEFAULT_MODELS = ("spleeter", "htdemucs")
+MODELS = (*DEFAULT_MODELS, "htdemucs_ft")
 
 
-def benchmark(fixtures: list[Path], output: Path) -> dict:
+def benchmark(fixtures: list[Path], output: Path, backends=DEFAULT_MODELS) -> dict:
+    if not backends or len(set(backends)) != len(backends) or any(b not in MODELS for b in backends):
+        raise ValueError("Choose distinct, supported benchmark backends")
     if not 2 <= len(fixtures) <= 12:
         raise ValueError("Provide 2–12 independent reference fixtures")
     fixtures = [p.resolve(strict=True) for p in fixtures]
@@ -45,7 +48,7 @@ def benchmark(fixtures: list[Path], output: Path) -> dict:
     runs = []
     for mix, refs, digests, reference_technical in plans:
         name = mix.parent.name
-        for backend in MODELS:
+        for backend in backends:
             start = monotonic()
             per_model = output / f"{name}-{backend}"
             receipt = separate_stems(str(mix), str(per_model), backend)
@@ -69,7 +72,7 @@ def benchmark(fixtures: list[Path], output: Path) -> dict:
                 "reference_technical": reference_technical, "scores": scores,
             })
     summary = {}
-    for backend in MODELS:
+    for backend in backends:
         summary[backend] = {}
         for role in ROLES:
             data = [r["scores"][role]["estimate"]["si_sdr_db"] for r in runs
@@ -97,6 +100,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, help="New local output directory")
     parser.add_argument("fixtures", type=Path, nargs="+",
                         help="Directories with mix.wav and ref-<role>.wav")
+    parser.add_argument("--backend", choices=MODELS, action="append",
+                        help="Select explicit backends; repeat for comparisons")
     args = parser.parse_args()
-    result = benchmark(args.fixtures, args.output)
+    result = benchmark(args.fixtures, args.output, args.backend or DEFAULT_MODELS)
     print(json.dumps(result["summary"], indent=2))

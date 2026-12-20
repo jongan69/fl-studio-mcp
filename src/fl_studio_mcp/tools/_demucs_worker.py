@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from demucs.apply import apply_model
+from demucs.apply import BagOfModels, apply_model
 from demucs.states import load_model
 
 
@@ -17,7 +17,17 @@ def infer(model_file: Path, source: Path, out: Path) -> None:
     if version("demucs") != "4.1.0":
         raise RuntimeError("Use the pinned demucs==4.1.0 runner")
     torch.set_num_threads(4)
-    model = load_model(model_file).eval()
+    if model_file.is_dir():
+        names = ("f7e0c4bc-ba3fe64a.th", "d12395a8-e57c48e6.th",
+                 "92cfc3b6-ef3bcb9c.th", "04573f0d-f3cf25b2.th")
+        if {path.name for path in model_file.iterdir()} != set(names):
+            raise ValueError("Fine-tuned Demucs requires exactly four pinned checkpoints")
+        models = [load_model(model_file / name).eval() for name in names]
+        if any(m.sources != ["drums", "bass", "other", "vocals"] for m in models):
+            raise ValueError("Fine-tuned Demucs stem order does not match the official model bag")
+        model = BagOfModels(models, weights=np.eye(4).tolist()).eval()
+    else:
+        model = load_model(model_file).eval()
     roles = list(model.sources)
     if sorted(roles) != ["bass", "drums", "other", "vocals"] or model.samplerate != 44100:
         raise ValueError("Unexpected Hybrid Demucs model geometry")

@@ -7,7 +7,6 @@ import errno
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +23,12 @@ BACKEND_VERSION = "0.1.44"
 DEMUCS_MODEL = "955717e8-8726e21a.th"
 DEMUCS_SHA256 = "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4"
 DEMUCS_VERSION = "4.1.0"
+DEMUCS_FT_MODELS = {
+    "f7e0c4bc-ba3fe64a.th": "ba3fe64ae8ef66ac9a4857222ce48efbdc5eb3ad375cb79dd13debee5aaa4066",
+    "d12395a8-e57c48e6.th": "e57c48e6b0e38af4f7118d7bd08c49f0a0c0edf7d09143bdd902ea0d237303e6",
+    "92cfc3b6-ef3bcb9c.th": "ef3bcb9c8b40d14ae5d51b6db2587339cc12c6b77c0be151ce6d69002e087bf2",
+    "04573f0d-f3cf25b2.th": "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49",
+}
 RATE = 44_100
 MAX_FRAMES = 300 * RATE
 MAX_BYTES = 4 * MAX_FRAMES + 1024 * 1024
@@ -158,24 +163,31 @@ def _infer(exe: Path, model_dir: Path, source: Path, stage: Path) -> None:
         )
 
 
-def _demucs_infer(source: Path, stage: Path, scratch: Path) -> None:
+def _demucs_infer(source: Path, stage: Path, scratch: Path, fine_tuned: bool = False) -> None:
     exe = Path(os.environ.get("FL_MCP_DEMUCS_PYTHON", ""))
-    weights = Path(os.environ.get("FL_MCP_DEMUCS_MODEL_DIR", "")) / DEMUCS_MODEL
+    weights_dir = Path(os.environ.get("FL_MCP_DEMUCS_MODEL_DIR", ""))
     if not exe.is_absolute() or not exe.is_file() or not os.access(exe, os.X_OK):
         raise RuntimeError("Set FL_MCP_DEMUCS_PYTHON to the installed Demucs venv Python")
-    if (
-        not weights.is_absolute() or weights.is_symlink() or not weights.is_file()
-        or weights.stat().st_size > 120 * 1024 * 1024
-    ):
-        raise RuntimeError("Provision the pinned htdemucs checkpoint in FL_MCP_DEMUCS_MODEL_DIR")
-    # Torch serialization is executable; never load unpinned or mutable checkpoint files.
-    model = scratch / "htdemucs.th"
-    shutil.copyfile(weights, model)
-    if _sha256(model) != DEMUCS_SHA256:
-        raise RuntimeError("Demucs checkpoint digest mismatch; refused to load it")
+    if not weights_dir.is_absolute() or not weights_dir.is_dir():
+        raise RuntimeError("Provision the pinned Demucs checkpoints in FL_MCP_DEMUCS_MODEL_DIR")
+    checkpoints = DEMUCS_FT_MODELS if fine_tuned else {DEMUCS_MODEL: DEMUCS_SHA256}
+    target = scratch / ("ft-models" if fine_tuned else "htdemucs.th")
+    if fine_tuned:
+        target.mkdir(mode=0o700)
+    for name, digest in checkpoints.items():
+        weights = weights_dir / name
+        if weights.is_symlink() or not weights.is_file() or weights.stat().st_size > 120 * 1024**2:
+            raise RuntimeError(f"Missing or unsupported pinned Demucs checkpoint: {name}")
+        # Torch serialization is executable: the worker reads only private, verified copies.
+        staged = target / name if fine_tuned else target
+        with weights.open("rb") as inp:
+            data = inp.read(120 * 1024**2 + 1)
+        if len(data) > 120 * 1024**2 or hashlib.sha256(data).hexdigest() != digest:
+            raise RuntimeError(f"Demucs checkpoint digest mismatch: {name}")
+        staged.write_bytes(data)
     worker = Path(__file__).with_name("_demucs_worker.py")
     result = subprocess.run(
-        [str(exe), "-I", str(worker), str(model), str(source), str(stage)],
+        [str(exe), "-I", str(worker), str(target), str(source), str(stage)],
         stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=TIMEOUT_SECONDS,
@@ -197,8 +209,8 @@ def separate_stems(source: str, output_dir: str, backend: str = "spleeter") -> d
     Outputs are technically validated together, not a separation quality verdict.
     This does not import the files into FL Studio.
     """
-    if backend not in ("spleeter", "htdemucs"):
-        raise ValueError("Choose spleeter or htdemucs; no search or download is performed")
+    if backend not in ("spleeter", "htdemucs", "htdemucs_ft"):
+        raise ValueError("Choose spleeter, htdemucs or htdemucs_ft; no download is performed")
     src = Path(source).expanduser().resolve(strict=True)
     with _pcm(src):
         pass
@@ -221,7 +233,9 @@ def separate_stems(source: str, output_dir: str, backend: str = "spleeter") -> d
                 target.write(f.read(MAX_BYTES + 1))
         if snapshot.stat().st_size > MAX_BYTES or _sha256(snapshot) != source_digest:
             raise ValueError("Source changed while preparing the separation")
-        if config is None:
+        if backend == "htdemucs_ft":
+            _demucs_infer(snapshot, stage, scratch, fine_tuned=True)
+        elif config is None:
             _demucs_infer(snapshot, stage, scratch)
         else:
             _infer(*config, snapshot, stage)
@@ -244,6 +258,13 @@ def separate_stems(source: str, output_dir: str, backend: str = "spleeter") -> d
             },
             "audition_required": True,
         }
+        if backend == "htdemucs_ft":
+            receipt["model_name"] = backend
+            receipt["model_sha256"] = hashlib.sha256(json.dumps(
+                DEMUCS_FT_MODELS, sort_keys=True, separators=(",", ":"),
+            ).encode()).hexdigest()
+            receipt["checkpoint_sha256"] = DEMUCS_FT_MODELS
+            receipt["model_sha256_scope"] = "canonical checkpoint manifest"
         (stage / "manifest.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         publish_media_bundle(stage, dest, "manifest.json", _publish_no_replace)
     return {"output_dir": str(dest), **receipt}

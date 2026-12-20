@@ -83,3 +83,14 @@ def test_result_does_not_publish_if_reference_changes(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="changed"):
         bench.benchmark([a, b], dest)
     assert not (dest / "benchmark.json").exists()
+
+
+def test_selected_model_comparison_does_not_invoke_defaults(tmp_path, monkeypatch):
+    a, b = _fixture(tmp_path, "house", 120), _fixture(tmp_path, "dnb", 144)
+    monkeypatch.setattr(bench, "separate_stems", _separate)
+    report = bench.benchmark([a, b], tmp_path / "out", ("htdemucs_ft",))
+    assert set(report["summary"]) == {"htdemucs_ft"}
+    assert [r["backend"] for r in report["runs"]] == ["htdemucs_ft", "htdemucs_ft"]
+    with pytest.raises(ValueError, match="distinct"):
+        bench.benchmark([a, b], tmp_path / "no-output", ("htdemucs", "htdemucs"))
+    assert not (tmp_path / "no-output").exists()

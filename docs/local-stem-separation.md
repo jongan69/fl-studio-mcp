@@ -156,6 +156,31 @@ the better first audition on it, but the score does not establish transparent
 isolation. The figures do not rank bass or drums on the demo, and do not
 generalize to other tracks. No source audio is shipped.
 
+## Fine-tuned Hybrid Demucs (optional)
+
+`htdemucs_ft` runs the four upstream source-specific checkpoints through the
+[official model bag weighting](https://github.com/facebookresearch/demucs/blob/main/demucs/remote/htdemucs_ft.yaml).
+It uses the same CPU runtime as `htdemucs`. Provision these weights manually in
+`FL_MCP_DEMUCS_MODEL_DIR`:
+
+- [Drums](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/f7e0c4bc-ba3fe64a.th)
+- [Bass](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/d12395a8-e57c48e6.th)
+- [Other](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/92cfc3b6-ef3bcb9c.th)
+- [Vocals](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/04573f0d-f3cf25b2.th)
+
+The MCP uses four fully SHA-256-pinned private copies; it neither downloads
+weights during an edit nor falls back to another backend. The manifest binds
+all four checkpoints. Try it explicitly with `fl_separate_stems(...,
+backend="htdemucs_ft")` or the benchmark's repeated `--backend` flags.
+CPU usage is higher. The same frame, clipping, and reconstruction checks
+apply. An MCP run on the 15.24-second authored house fixture preserved
+672,000 stereo frames and achieved 29.60 dB reconstruction SNR. Standard
+versus fine-tuned SI-SDR was 19.86/20.47 vocals, 23.06/23.47 drums,
+25.75/25.84 bass, and 9.98/10.49 other. The small differences on one synthetic
+fixture are not a reason to change defaults. Compare isolation and
+in-context removal before choosing it;
+fine-tuning is not a guarantee of better EDM stems. Defaults are unchanged.
+
 ## Replace a part without losing the original
 
 Loop one phrase where the chosen stem is reasonably clean. Identify its
