@@ -84,6 +84,10 @@ Do not concurrently enqueue notes while the FL piano script is processing.
   remains after subtracting the unnormalized stem sum. A close sum can still
   contain bleed or artifacts. Run on the original split, before creative
   stretching, effects, or mix changes.
+- **Audition a sound-design chain** with `fl_preview_sound_chain`. Compare a dry
+  texture, saw ring modulation, and a convolution blend of the same excerpt.
+  See [the sound-design workflow](docs/sound-design-workflow.md). This is offline
+  DSP, not live FL plugin control.
 - **Compare bounces** with `fl_compare_mix_reference`. It returns integrated
   loudness, true peak and loudness-range differences without altering either
   file. Use comparable sections and audition them at matched levels.

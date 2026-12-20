@@ -31,6 +31,7 @@ from fl_studio_mcp.tools.audio import register_audio_tools
 from fl_studio_mcp.tools.native_export import export_saved_scratch
 from fl_studio_mcp.tools.playlist import inspect_saved_playlist, move_audio_clip
 from fl_studio_mcp.tools.remix import register_remix_tools
+from fl_studio_mcp.tools.sound_design import preview_sound_chain
 from fl_studio_mcp.utils.connection import get_connection, reset_connection
 
 # Create the MCP server
@@ -223,6 +224,7 @@ def fl_guarded_drum_grid(
 
 register_audio_tools(mcp)
 register_remix_tools(mcp)
+mcp.tool(name="fl_preview_sound_chain")(preview_sound_chain)
 mcp.tool(name="fl_move_saved_audio_clip")(move_audio_clip)
 mcp.tool(name="fl_inspect_saved_playlist")(inspect_saved_playlist)
 mcp.tool(name="fl_export_saved_scratch_wav")(export_saved_scratch)
