@@ -135,3 +135,29 @@ def test_native_export_checks_exit_file_and_full_audio(tmp_path, monkeypatch):
     assert receipt["technical_pass"] and receipt["duration_seconds"] == pytest.approx(4)
     assert wav.exists() and source.read_bytes() == original
     assert not list(tmp_path.glob("FLMCP-render-*"))
+
+
+def test_piano_mailbox_follows_installed_settings(tmp_path, monkeypatch):
+    from fl_studio_mcp.tools.piano_roll import _get_fl_scripts_dir
+
+    root = tmp_path / "FL Studio" / "Settings"
+    hardware = root / "Hardware" / "FLStudioMCP"
+    hardware.mkdir(parents=True)
+    (hardware / "device_FLStudioMCP.py").touch()
+    monkeypatch.setenv("FL_MCP_HARDWARE_DIR", str(hardware))
+    with pytest.raises(ValueError, match="Install the piano script"):
+        _get_fl_scripts_dir()
+    piano = root / "Piano roll scripts"
+    piano.mkdir()
+    (piano / "ComposeWithLLM.pyscript").touch()
+    assert _get_fl_scripts_dir() == piano
+    repo = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "install_cli", repo / "scripts/install_production.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source = repo / "scripts/ComposeWithLLM.pyscript"
+    installed = module.installed_bytes(source, piano / source.name)
+    assert f"return {str(piano)!r}".encode() in installed
+    compile(installed, source.name, "exec")

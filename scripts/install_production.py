@@ -10,15 +10,21 @@ from pathlib import Path
 
 def installed_bytes(source, destination):
     raw = source.read_bytes()
-    if source.name != "device_FLStudioMCP.py":
-        return raw
-    needle = b"SCRIPT_DIR = _get_script_dir()"
+    directory = repr(str(destination.parent))
+    if source.name == "device_FLStudioMCP.py":
+        needle = b"SCRIPT_DIR = _get_script_dir()"
+        replacement = f"SCRIPT_DIR = Path({directory})"
+    elif source.name == "ComposeWithLLM.pyscript":
+        needle = (
+            b'return os.path.expanduser("~/Documents/Image-Line/FL Studio/'
+            b'Settings/Piano roll scripts")'
+        )
+        replacement = f"return {directory}"
+    else:
+        raise ValueError(f"No custom mailbox rule for {source.name}")
     if raw.count(needle) != 1:
-        raise ValueError("Controller mailbox marker is missing or duplicated")
-    return raw.replace(
-        needle,
-        ("SCRIPT_DIR = Path(" + repr(str(destination.parent)) + ")").encode(),
-    )
+        raise ValueError("Script mailbox marker is missing or duplicated")
+    return raw.replace(needle, replacement.encode())
 
 
 def install(settings=None):
