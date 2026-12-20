@@ -26,3 +26,11 @@ documented getter; `setParamValue` really does have pickup mode. Read the
 official signatures, and qualify meaningful details like global indexing in
 grouped Channel Rack sessions on the actual target version. Opening a MIDI
 port, or knowing a version number, is not equivalent to that live proof.
+
+### Experimental parallel send control
+
+`fl_edit_parallel_send` previews one edge and level between two already-named
+mixer inserts. It refuses feedback paths, zero-level sidechain-style sends,
+missing direct-to-Master paths, stale state, and unverified readback. It does
+not load an effect, stretch an impulse response, or create compressor
+sidechain input assignments. Always verify on a scratch project first.

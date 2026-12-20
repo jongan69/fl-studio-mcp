@@ -13,6 +13,28 @@ def register_mixer_tools(mcp: FastMCP) -> None:
     from fl_studio_mcp.utils.connection import get_connection
 
     @mcp.tool()
+    def fl_edit_parallel_send(
+        source: int,
+        destination: int,
+        source_name: str,
+        destination_name: str,
+        enabled: bool = True,
+        level: float | None = None,
+        preview_token: str | None = None,
+    ) -> dict:
+        """Preview a parallel mixer send, then commit with its exact preview token.
+
+        Use two existing named inserts with their own Master routes. To enable
+        a send supply a normalized level greater than 0, up to 1; omit the level
+        to disable. Does not touch dry routing or set up a compressor sidechain.
+        """
+        return get_connection().send_command("mixer.guardedParallelSend", {
+            "source": source, "destination": destination, "source_name": source_name,
+            "destination_name": destination_name, "enabled": enabled, "level": level,
+            "preview_token": preview_token,
+        })
+
+    @mcp.tool()
     def fl_get_mixer_track_count() -> int:
         """Get the total number of mixer tracks available.
 
