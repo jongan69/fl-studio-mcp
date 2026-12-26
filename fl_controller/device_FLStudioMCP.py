@@ -162,6 +162,9 @@ def dispatch_command(action: str, params: dict) -> dict:
 
     if action == "mixer.guardedParallelSend":
         return guarded_parallel_send(params)
+    if action == "mixer.guardedSidechain":
+        return guarded_parallel_send({**params, "level": 0.0 if params["enabled"] else None},
+                                     sidechain=True)
     if action == "mixer.effectSlots":
         return inspect_effect_slots(params)
     if action == "mixer.guardedEffectMix":
@@ -965,8 +968,8 @@ def handle_channels_set_step_sequence(params: dict) -> dict:
 # =============================================================================
 
 
-def guarded_parallel_send(params: dict) -> dict:
-    """Set one ordinary parallel send, preserving both direct Master paths."""
+def guarded_parallel_send(params: dict, *, sidechain=False) -> dict:
+    """Set one reviewed mixer edge, keeping existing direct Master paths unchanged."""
     global SEND_PREVIEW
     src, dst = params["source"], params["destination"]
     source_name, destination_name = params["source_name"], params["destination_name"]
@@ -977,7 +980,11 @@ def guarded_parallel_send(params: dict) -> dict:
         or not (1 <= src < mixer.trackCount() and 1 <= dst < mixer.trackCount())
         or not all(isinstance(x, str) and x.strip() for x in (source_name, destination_name))
         or type(enabled) is not bool
-        or (enabled and (type(level) not in (float, int) or not 0 < level <= 1))
+        or (enabled and (
+            type(level) not in (float, int) or not (
+                level == 0 if sidechain else 0 < level <= 1
+            )
+        ))
         or (not enabled and level is not None)
     ):
         raise ValueError("Use two different named inserts and a nonzero send level up to 1")
@@ -992,13 +999,16 @@ def guarded_parallel_send(params: dict) -> dict:
         if (mixer.getTrackName(src), mixer.getTrackName(dst)) != (source_name, destination_name):
             raise ValueError("Mixer insert names no longer match")
         main_flags = tuple(bool(mixer.getRouteSendActive(i, 0)) for i in (src, dst))
-        if not all(main_flags):
+        if not sidechain and not all(main_flags):
             raise ValueError("Both inserts must already have independent direct Master routes")
         # Track volumes use a different fader scale; read the levels of the actual route edges.
-        dry = tuple(getter(i, 0) for i in (src, dst))
+        dry = tuple(getter(i, 0) if flag else None
+                    for i, flag in zip((src, dst), main_flags))
         active = bool(mixer.getRouteSendActive(src, dst))
         amount = getter(src, dst) if active else None
-        levels = (*dry, amount) if active else dry
+        levels = [value for value, open_route in zip(dry, main_flags) if open_route]
+        if active:
+            levels.append(amount)
         if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in levels):
             raise ValueError("FL sent an unreadable route level")
         return dry, (active, amount)
@@ -1021,26 +1031,37 @@ def guarded_parallel_send(params: dict) -> dict:
         current = bool(mixer.getRouteSendActive(src, dst))
         if on:
             feedback()
+        if on and sidechain and not current:
+            # Set and confirm zero before activation; do not momentarily create an audible send.
+            previous = getter(src, dst)
+            if type(previous) not in (int, float) or not 0 <= previous <= 1:
+                raise RuntimeError("FL did not expose the inactive edge level")
+            setter(src, dst, 0.0)
+            if getter(src, dst) != 0:
+                setter(src, dst, previous)
+                raise RuntimeError("Could not arm the inactive edge at zero")
         if current != on:
             mixer.setRouteTo(src, dst, int(on), True)
-        if on:
+        if on and not sidechain:
             setter(src, dst, target_level)
 
     def matches(observed, wanted):
         a, b = observed[1], wanted[1]
         return observed[0] == wanted[0] and (
-            a is b if a is None or b is None else abs(a - b) <= 1e-4
+            a is b if a is None or b is None else (a == b if sidechain else abs(a - b) <= 1e-4)
         )
 
     dry, before = inspect()
+    if sidechain and before[0] and before[1] != 0:
+        raise ValueError("Refusing to replace or remove an existing audible send")
     if enabled:
         feedback()
     requested = enabled, level
-    plan = PROJECT_SESSION, src, dst, source_name, destination_name, dry, before, requested
+    plan = PROJECT_SESSION, src, dst, source_name, destination_name, dry, before, requested, sidechain
     receipt = {
         "source": src, "destination": dst, "source_name": source_name,
         "destination_name": destination_name, "before": before, "proposed": requested,
-        "direct_master_levels": dry,
+        "direct_master_levels": dry, "route_kind": "sidechain" if sidechain else "parallel",
     }
     if token is None:
         stamp = time.monotonic_ns()

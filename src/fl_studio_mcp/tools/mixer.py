@@ -80,6 +80,22 @@ def register_mixer_tools(mcp: FastMCP) -> None:
         })
 
     @mcp.tool()
+    def fl_edit_sidechain_route(
+        source: int, destination: int, source_name: str, destination_name: str,
+        enabled: bool = True, preview_token: str | None = None,
+    ) -> dict:
+        """Preview or commit one zero-level mixer sidechain between named inserts.
+
+        Preserves direct Master routing, refuses audible existing sends and
+        does not select the source in a plugin. Set the plugin input separately.
+        """
+        return get_connection().send_command("mixer.guardedSidechain", {
+            "source": source, "destination": destination, "source_name": source_name,
+            "destination_name": destination_name, "enabled": enabled,
+            "preview_token": preview_token,
+        })
+
+    @mcp.tool()
     def fl_get_mixer_track_count() -> int:
         """Get the total number of mixer tracks available.
 
